@@ -1,0 +1,46 @@
+{
+  "errorForwarding": {
+    "plugin": {
+      "title": "Foutdoorsturing",
+      "description": "Stuurt de fouten die SHADE bewaart door naar een GlitchTip of Sentry naar keuze, met regels voor welke waarheen gaan."
+    },
+    "settings": {
+      "sections": {
+        "default": "Standaardserver",
+        "other": "Andere server",
+        "rules": "Regels"
+      },
+      "server": "Serveradres",
+      "serverHelp": "Het adres van je GlitchTip of Sentry, zoals https://errors.example.org. Het moet dezelfde host zijn als die van de DSN. Alleen dit adres wordt aangeroepen. Laat leeg om niets door te sturen.",
+      "otherServerHelp": "Een tweede server, voor de regels die fouten \"naar de andere server\" sturen. Dezelfde host als zijn DSN.",
+      "dsn": "DSN",
+      "dsnHelp": "Uit je project: https://SLEUTEL{'@'}HOST/PROJECT. Versleuteld bewaard en nooit meer getoond.",
+      "otherDsnHelp": "De DSN van het project op de andere server. Versleuteld bewaard en nooit meer getoond.",
+      "environment": "Omgevingsnaam",
+      "environmentHelp": "Optioneel, zoals production. Wordt bij elke fout getoond.",
+      "siteErrors": "Fouten uit browsers doorsturen",
+      "siteErrorsHelp": "Fouten van bezoekers van de site en van de beheerschermen van plugins. Ze gaan alleen naar deze plugin als SHADE_ERROR_REPORTING_SITE ook true is. Uit: ze blijven aan SHADE's eigen foutrapportage.",
+      "rules": "Regels",
+      "rulesHelp": "De eerste regel die past, beslist. Een fout waar geen regel bij past, gaat naar de standaardserver. \"Niet doorsturen\" laat de fout aan SHADE's eigen foutrapportage, die hem verstuurt als SHADE_ERROR_REPORTING_DSN is ingesteld.",
+      "addRule": "Regel toevoegen",
+      "ruleSource": "Waar het gebeurde",
+      "rulePlugin": "Plugin",
+      "rulePluginHelp": "Optioneel: de naam van een plugin, zoals commerce.",
+      "ruleTo": "Dan",
+      "sources": {
+        "any": "Overal",
+        "api": "De API",
+        "hook": "Een hook van een plugin",
+        "job": "Een achtergrondtaak",
+        "sandbox": "Een onbetrouwbare plugin",
+        "site": "De browser van de site",
+        "plugin": "Een plugin die niet laadde"
+      },
+      "targets": {
+        "default": "Naar de standaardserver",
+        "other": "Naar de andere server",
+        "none": "Niet doorsturen"
+      }
+    }
+  }
+}

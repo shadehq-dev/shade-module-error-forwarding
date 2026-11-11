@@ -1,0 +1,142 @@
+import type { ReportedError } from '@shadestack/plugin-sdk/server'
+import { describe, expect, it } from 'vitest'
+import { destinationProblem, forwardWith, parseDsn, sentryEnvelope, sentryEvent, stackFrames, type ForwardDeps } from '../../server/forward.ts'
+
+const error: ReportedError = {
+  groupId: 'g1',
+  source: 'hook',
+  plugin: 'commerce',
+  name: 'TypeError',
+  message: 'x is not a function',
+  stack: 'TypeError: x is not a function\n    at run (file:///app/a.ts:10:5)\n    at file:///app/b.ts:3:1',
+  requestId: 'req-1',
+  version: '0.1.0',
+  reported: 'server',
+  occurrence: 'new'
+}
+const DSN = 'https://abcdef0123456789@errors.example.org/7'
+const OTHER = 'https://0123456789abcdef@other.example.net/9'
+const NOW = new Date('2026-11-11T10:00:00Z')
+
+function setup(settings: Partial<ForwardDeps['settings']> = {}, status = 200) {
+  const calls: { url: string, init: RequestInit }[] = []
+  const deps: ForwardDeps = {
+    settings: { server: 'https://errors.example.org', dsn: DSN, environment: '', siteErrors: false, otherServer: 'https://other.example.net', otherDsn: OTHER, rules: [], ...settings },
+    fetch: async (url, init) => {
+      calls.push({ url, init })
+      return new Response(null, { status })
+    },
+    now: () => NOW
+  }
+  return { deps, calls }
+}
+
+describe('the DSN', () => {
+  it('is taken apart like core\'s', () => {
+    expect(parseDsn(DSN)).toEqual({ key: 'abcdef0123456789', origin: 'https://errors.example.org', envelopeUrl: 'https://errors.example.org/api/7/envelope/' })
+    expect(parseDsn('https://abcdef0123456789@h.example/sentry/12')?.envelopeUrl).toBe('https://h.example/sentry/api/12/envelope/')
+    for (const bad of ['', 'nope', 'http://abcdef0123456789@h.example/1', 'https://abcdef0123456789:secret@h.example/1', 'https://short@h.example/1', 'https://abcdef0123456789@h.example/x', 'https://abcdef0123456789@h.example/1?a=b']) expect(parseDsn(bad), bad).toBeNull()
+  })
+
+  it('must be on the server address', () => {
+    const dsn = parseDsn(DSN)!
+    expect(destinationProblem('https://errors.example.org', dsn)).toBeNull()
+    expect(destinationProblem('https://other.example.net', dsn)).toMatch(/not on the server/)
+    expect(destinationProblem('', dsn)).toMatch(/server address/)
+  })
+})
+
+describe('the envelope', () => {
+  it('has a header, an item header and the event, with the frames oldest first', () => {
+    const event = sentryEvent(error, { eventId: 'e'.repeat(32), environment: 'production', now: NOW })
+    const lines = sentryEnvelope(event, NOW).split('\n')
+    expect(lines).toHaveLength(4)
+    expect(JSON.parse(lines[0]!)).toEqual({ event_id: 'e'.repeat(32), sent_at: NOW.toISOString() })
+    expect(JSON.parse(lines[1]!)).toEqual({ type: 'event' })
+    expect(JSON.parse(lines[2]!)).toEqual({
+      event_id: 'e'.repeat(32),
+      timestamp: NOW.getTime() / 1000,
+      platform: 'node',
+      level: 'error',
+      release: 'shade@0.1.0',
+      environment: 'production',
+      exception: { values: [{ type: 'TypeError', value: 'x is not a function', stacktrace: { frames: [
+        { filename: 'file:///app/b.ts', lineno: 3, colno: 1 },
+        { function: 'run', filename: 'file:///app/a.ts', lineno: 10, colno: 5 }
+      ] } }] },
+      tags: { source: 'hook', plugin: 'commerce', request_id: 'req-1' }
+    })
+  })
+
+  it('sends a stack in another format as text, and holds nothing but the error\'s fields', () => {
+    expect(stackFrames('a@b.js:1:2')).toBeNull()
+    const event = sentryEvent({ ...error, stack: 'a@b.js:1:2', plugin: null, requestId: null }, { eventId: 'e', environment: null, now: NOW })
+    expect(event.extra).toEqual({ stack: 'a@b.js:1:2' })
+    expect(event.tags).toEqual({ source: 'hook' })
+    expect(Object.keys(event).sort()).toEqual(['event_id', 'exception', 'extra', 'level', 'platform', 'release', 'tags', 'timestamp'])
+  })
+})
+
+describe('forwarding an error', () => {
+  it('posts one envelope to the DSN\'s envelope URL with the key in the auth header, and answers sent', async () => {
+    const { deps, calls } = setup({ environment: 'production' })
+    expect(await forwardWith(error, deps)).toBe('sent')
+    expect(calls).toHaveLength(1)
+    const { url, init } = calls[0]!
+    expect(url).toBe('https://errors.example.org/api/7/envelope/')
+    expect(init.method).toBe('POST')
+    expect(init.redirect).toBe('manual')
+    const headers = init.headers as Record<string, string>
+    expect(headers['content-type']).toBe('application/x-sentry-envelope')
+    expect(headers['x-sentry-auth']).toMatch(/^Sentry sentry_version=7, sentry_key=abcdef0123456789, sentry_client=shade-plugin-error-forwarding\//)
+    const [header, item, event] = (init.body as string).trim().split('\n').map(line => JSON.parse(line))
+    expect(item).toEqual({ type: 'event' })
+    expect(header.event_id).toBe(event.event_id)
+    expect(event.environment).toBe('production')
+  })
+
+  it('sends to the other server when a rule says so, and declines when a rule says not to forward', async () => {
+    const { deps, calls } = setup({ rules: [{ source: 'hook', plugin: 'commerce', to: 'other' }, { source: 'hook', plugin: null, to: 'none' }] })
+    expect(await forwardWith(error, deps)).toBe('sent')
+    expect(calls[0]!.url).toBe('https://other.example.net/api/9/envelope/')
+    expect((calls[0]!.init.headers as Record<string, string>)['x-sentry-auth']).toContain('sentry_key=0123456789abcdef')
+    expect(await forwardWith({ ...error, plugin: 'website' }, deps)).toBe('declined')
+    expect(calls).toHaveLength(1)
+    expect(await forwardWith({ ...error, source: 'api', plugin: null }, deps)).toBe('sent')
+    expect(calls[1]!.url).toBe('https://errors.example.org/api/7/envelope/')
+  })
+
+  it('declines when no DSN is set for where the error goes', async () => {
+    const none = setup({ dsn: '' })
+    expect(await forwardWith(error, none.deps)).toBe('declined')
+    const noOther = setup({ otherDsn: '  ', rules: [{ source: 'any', plugin: null, to: 'other' }] })
+    expect(await forwardWith(error, noOther.deps)).toBe('declined')
+    expect(none.calls.length + noOther.calls.length).toBe(0)
+  })
+
+  it('declines a browser\'s error unless site errors are on', async () => {
+    const browser: ReportedError = { ...error, source: 'site', plugin: null, reported: 'browser' }
+    const off = setup()
+    expect(await forwardWith(browser, off.deps)).toBe('declined')
+    expect(off.calls).toHaveLength(0)
+    const on = setup({ siteErrors: true })
+    expect(await forwardWith(browser, on.deps)).toBe('sent')
+  })
+
+  it('throws on a status that is not 2xx, so core sends the error itself', async () => {
+    for (const status of [301, 400, 429, 500]) await expect(forwardWith(error, setup({}, status).deps)).rejects.toThrow(String(status))
+  })
+
+  it('throws, without repeating the key, on a DSN that is bad or not on its server', async () => {
+    const bad = await forwardWith(error, setup({ dsn: 'https://abcdef0123456789@' }).deps).catch((failure: Error) => failure)
+    expect(bad).toBeInstanceOf(Error)
+    expect(String(bad)).not.toContain('abcdef0123456789')
+    await expect(forwardWith(error, setup({ server: 'https://elsewhere.example.org' }).deps)).rejects.toThrow(/not on the server/)
+    await expect(forwardWith(error, setup({ server: '' }).deps)).rejects.toThrow(/server address/)
+  })
+
+  it('lets a failing fetch (a refused host, a timeout) reach core as a throw', async () => {
+    const { deps } = setup()
+    await expect(forwardWith(error, { ...deps, fetch: async () => { throw new Error('refused') } })).rejects.toThrow('refused')
+  })
+})
