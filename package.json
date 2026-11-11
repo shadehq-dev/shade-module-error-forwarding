@@ -1,0 +1,30 @@
+{
+  "name": "shade-plugin-error-forwarding",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "homepage": "https://docs.shadehq.dev",
+  "bugs": {
+    "url": "https://github.com/shadehq-dev/shade-plugin-error-forwarding/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shadehq-dev/shade-plugin-error-forwarding.git"
+  },
+  "description": "Error forwarding: a SHADE plugin (sends the errors SHADE stores to a GlitchTip or Sentry the client picks, with routing rules).",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "package": "shade-plugin build --out dist"
+  },
+  "dependencies": {
+    "@shadestack/plugin-sdk": "workspace:^",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.5"
+  }
+}

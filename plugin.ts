@@ -1,0 +1,27 @@
+import { definePlugin } from '@shadestack/plugin-sdk/server'
+import { forward } from './server/forward.ts'
+import { HOST_SETTINGS, SECRET_SETTINGS, SETTINGS_FIELDS } from './shared/settings.ts'
+
+export * from './shared/rules.ts'
+export * from './shared/settings.ts'
+
+/**
+ * Error forwarding: sends each error SHADE stores to a GlitchTip or Sentry the client picks, by routing rules
+ * (decisions 0019 point 8 and 0033 points 5 and 6). It is a forwarding provider: it answers per error, and SHADE's own
+ * error reporting (`SHADE_ERROR_REPORTING_DSN`) sends what it declines, or what fails, so an error goes once.
+ */
+export default definePlugin({
+  name: 'error-forwarding',
+  version: '0.1.0',
+  shade: '^0.1.0',
+  description: 'Sends the errors SHADE stores to a GlitchTip or Sentry you choose, with rules for which go where.',
+  // What it may do (SHADE decision 0008): call the servers whose addresses are in its settings. Nothing else; the
+  // servers are the client's to choose, so no host is fixed here.
+  capabilities: { network: { hosts: [], fromSettings: [...HOST_SETTINGS] } },
+
+  settings: { fields: SETTINGS_FIELDS, secrets: [...SECRET_SETTINGS] },
+
+  errorForwarding: { forward },
+
+  admin: { locales: 'admin/locales' }
+})
