@@ -1,7 +1,7 @@
 import * as z from 'zod'
 
 /*
- * The routing rules (decision 0033 point 6): a short ordered list; the first rule that matches an error decides where
+ * The routing rules (decision 0019 point 11.6): a short ordered list; the first rule that matches an error decides where
  * it goes. No rule matches: the default destination. Browser-safe: the settings form's choices and the checks.
  */
 

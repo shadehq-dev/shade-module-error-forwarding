@@ -5,7 +5,7 @@ import { parseRules, routeOf } from '../shared/rules.ts'
 import type { ErrorForwardingSettingValues } from '../shared/settings.ts'
 
 /*
- * Sends one stored error to a Sentry-compatible server (decision 0033 point 5): one envelope with one `event` item,
+ * Sends one stored error to a Sentry-compatible server (decision 0019 point 11.5): one envelope with one `event` item,
  * in the format of core's own sender (`apps/api/src/error-reporting/sentry.ts`), built here without a Sentry package.
  * Only the fields of the `ReportedError` go. The call is `pluginFetch`, so the `network` capability holds: https
  * only, public addresses, and only the address of the `server` or `otherServer` setting.
