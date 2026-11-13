@@ -7,7 +7,7 @@ export * from './shared/settings.ts'
 
 /**
  * Error forwarding: sends each error SHADE stores to a GlitchTip or Sentry the client picks, by routing rules
- * (decisions 0019 point 8 and 0033 points 5 and 6). It is a forwarding provider: it answers per error, and SHADE's own
+ * (decisions 0019 point 8 and 0019 points 11.5 and 11.6). It is a forwarding provider: it answers per error, and SHADE's own
  * error reporting (`SHADE_ERROR_REPORTING_DSN`) sends what it declines, or what fails, so an error goes once.
  */
 export default definePlugin({
