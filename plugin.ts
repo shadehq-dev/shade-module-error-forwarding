@@ -1,5 +1,5 @@
 import { definePlugin } from '@shadestack/plugin-sdk/server'
-import { forward } from './server/forward.ts'
+import { forward, health } from './server/forward.ts'
 import { HOST_SETTINGS, SECRET_SETTINGS, SETTINGS_FIELDS } from './shared/settings.ts'
 
 export * from './shared/rules.ts'
@@ -22,6 +22,9 @@ export default definePlugin({
   settings: { fields: SETTINGS_FIELDS, secrets: [...SECRET_SETTINGS] },
 
   errorForwarding: { forward },
+
+  // A DSN that is not one, or not on its server, shows on the Plugins page (the form cannot check it on save).
+  health,
 
   admin: { locales: 'admin/locales' }
 })
