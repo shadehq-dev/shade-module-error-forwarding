@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { getPluginSettings, pluginFetch, type ErrorForwardAnswer, type ReportedError } from '@shadestack/plugin-sdk/server'
-import type { ServiceContext } from '@shadestack/plugin-sdk/server'
+import type { PluginHealthCheck, ServiceContext } from '@shadestack/plugin-sdk/server'
 import { parseRules, routeOf } from '../shared/rules.ts'
 import type { ErrorForwardingSettingValues } from '../shared/settings.ts'
 
@@ -13,8 +13,12 @@ import type { ErrorForwardingSettingValues } from '../shared/settings.ts'
 
 export const PLUGIN_NAME = 'error-forwarding'
 const CLIENT = 'shade-plugin-error-forwarding/0.1.0'
-/** Core gives a forwarding plugin 5 seconds; stop the request a little sooner. */
+/** Core gives a forwarding plugin 5 seconds from when it asks; stop the request a little sooner. */
 const REQUEST_TIMEOUT_MS = 4500
+/** A repeat of one error group goes at most this often (decision 0019 point 11.5): a loop failing fast sends one a minute. */
+export const REPEAT_EVERY_MS = 60_000
+/** How many groups the log of recent sends keeps before it drops those older than a minute. */
+const SENT_LOG_PRUNE_AT = 1000
 
 /** A Sentry DSN taken apart (the same rules as core's `SHADE_ERROR_REPORTING_DSN`). */
 export interface Dsn {
@@ -108,13 +112,59 @@ export type Fetcher = (url: string, init: RequestInit) => Promise<Response>
 export interface ForwardDeps {
   settings: Pick<ErrorForwardingSettingValues, 'server' | 'dsn' | 'environment' | 'siteErrors' | 'otherServer' | 'otherDsn' | 'rules'>
   fetch: Fetcher
+  /** The event's time (tests). */
   now?: () => Date
+  /** When the request must have ended (epoch ms): core's limit counts from when it asked, so this does too. */
+  deadline?: number
+  /** When each error group was last sent, for the repeats (`repeatSentLately`); kept per process. */
+  sent?: Map<string, number>
+  /** The clock for `sent` (tests). */
+  clock?: () => number
+}
+
+/** When each error group was last sent from this process. */
+const sentLog = new Map<string, number>()
+
+/**
+ * Whether this error is a repeat of a group sent less than a minute ago: then it is not sent again. New and reopened
+ * errors always go. The error log still counts every repeat.
+ */
+export function repeatSentLately(error: ReportedError, sent: Map<string, number>, now: number): boolean {
+  if (error.occurrence !== 'repeat') return false
+  const last = sent.get(error.groupId)
+  return last !== undefined && now - last < REPEAT_EVERY_MS
+}
+
+function markSent(error: ReportedError, sent: Map<string, number>, now: number): void {
+  if (sent.size >= SENT_LOG_PRUNE_AT) {
+    for (const [group, at] of sent) if (now - at >= REPEAT_EVERY_MS) sent.delete(group)
+  }
+  sent.set(error.groupId, now)
+}
+
+/** What is wrong with a destination's DSN and server, or null; no DSN is nothing to check. Never repeats the key. */
+function destinationTrouble(target: 'default' | 'other', server: string | null | undefined, dsnText: string | null | undefined): string | null {
+  if (!dsnText?.trim()) return null
+  const dsn = parseDsn(dsnText)
+  if (!dsn) return `the ${target} destination's DSN is not a Sentry DSN (https://<key>@<host>/<project>)`
+  const problem = destinationProblem(server, dsn)
+  return problem ? `the ${target} destination: ${problem}` : null
+}
+
+/**
+ * The plugin's health (decision 0010 point 23): a DSN that is not one, or not on its server, shows on the Plugins page,
+ * since the settings form cannot check it on save and each send would otherwise only log a warning.
+ */
+export function healthOf(settings: ForwardDeps['settings']): { ok: boolean, note?: string } {
+  const problems = [destinationTrouble('default', settings.server, settings.dsn), destinationTrouble('other', settings.otherServer, settings.otherDsn)].filter(Boolean)
+  return problems.length ? { ok: false, note: `Errors are not forwarded: ${problems.join('; ')}.` } : { ok: true }
 }
 
 /**
  * The plugin's decision and send. `'declined'`: the rules say not to forward, a browser's error while site errors are
- * off, or no (valid) DSN for where the rules send it; core's own port then sends it if it has a DSN. `'sent'`: the
- * server took it (2xx). Any other answer throws, and core sends the error itself.
+ * off, or no DSN for where the rules send it; core's own port then sends it if it has a DSN. `'sent'`: the server took
+ * it (2xx), or is overloaded (429: not sent again). Any other answer, a bad DSN or no time left throws, and core sends
+ * the error itself.
  */
 export async function forwardWith(error: ReportedError, deps: ForwardDeps): Promise<ErrorForwardAnswer> {
   const { settings } = deps
@@ -123,11 +173,14 @@ export async function forwardWith(error: ReportedError, deps: ForwardDeps): Prom
   if (target === 'none') return 'declined'
   const [server, dsnText] = target === 'other' ? [settings.otherServer, settings.otherDsn] : [settings.server, settings.dsn]
   if (!dsnText?.trim()) return 'declined'
-  const dsn = parseDsn(dsnText)
   // The DSN holds a key: no message repeats it.
-  if (!dsn) throw new Error(`the ${target} destination's DSN is not a Sentry DSN (https://<key>@<host>/<project>)`)
-  const problem = destinationProblem(server, dsn)
-  if (problem) throw new Error(`the ${target} destination: ${problem}`)
+  const trouble = destinationTrouble(target, server, dsnText)
+  if (trouble) throw new Error(trouble)
+  const dsn = parseDsn(dsnText)!
+  const deadline = deps.deadline ?? Date.now() + REQUEST_TIMEOUT_MS
+  const left = deadline - Date.now()
+  // Core has given up already (or is about to) and sends the error itself: sending it too would send it twice.
+  if (left <= 0) throw new Error('no time left to send the error')
   const now = (deps.now ?? (() => new Date()))()
   const event = sentryEvent(error, { eventId: randomUUID().replaceAll('-', ''), environment: settings.environment?.trim() || null, now })
   const response = await deps.fetch(dsn.envelopeUrl, {
@@ -139,14 +192,24 @@ export async function forwardWith(error: ReportedError, deps: ForwardDeps): Prom
     body: sentryEnvelope(event, now),
     // Never follow a redirect to somewhere the client did not name.
     redirect: 'manual',
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+    signal: AbortSignal.timeout(left)
   })
-  if (response.status < 200 || response.status >= 300) throw new Error(`the error server answered ${response.status}`)
+  // 429: the server is overloaded. Answered as sent, so core's port does not send it again and add to the load.
+  if (response.status !== 429 && (response.status < 200 || response.status >= 300)) throw new Error(`the error server answered ${response.status}`)
+  markSent(error, deps.sent ?? sentLog, (deps.clock ?? Date.now)())
   return 'sent'
 }
 
 /** `errorForwarding.forward`: the settings as the admin set them, and `pluginFetch` under the `network` capability. */
 export async function forward(ctx: ServiceContext, error: ReportedError): Promise<ErrorForwardAnswer> {
+  // Core's 5 seconds started when it asked, before the settings are read.
+  const deadline = Date.now() + REQUEST_TIMEOUT_MS
+  // A repeat sent within the minute: answered as sent before anything is read, so a flood costs nothing (and core's
+  // port does not send it either).
+  if (repeatSentLately(error, sentLog, Date.now())) return 'sent'
   const settings = await getPluginSettings<ErrorForwardingSettingValues>(ctx, PLUGIN_NAME)
-  return forwardWith(error, { settings, fetch: (url, init) => pluginFetch(ctx, url, init) })
+  return forwardWith(error, { settings, fetch: (url, init) => pluginFetch(ctx, url, init), deadline })
 }
+
+/** The manifest's `health`: the settings checked as `healthOf` does. */
+export const health: PluginHealthCheck = async ctx => healthOf(await getPluginSettings<ErrorForwardingSettingValues>(ctx, PLUGIN_NAME))

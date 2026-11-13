@@ -1,6 +1,6 @@
 import type { ReportedError } from '@shadestack/plugin-sdk/server'
 import { describe, expect, it } from 'vitest'
-import { destinationProblem, forwardWith, parseDsn, sentryEnvelope, sentryEvent, stackFrames, type ForwardDeps } from '../../server/forward.ts'
+import { destinationProblem, forwardWith, healthOf, parseDsn, REPEAT_EVERY_MS, repeatSentLately, sentryEnvelope, sentryEvent, stackFrames, type ForwardDeps } from '../../server/forward.ts'
 
 const error: ReportedError = {
   groupId: 'g1',
@@ -124,7 +124,7 @@ describe('forwarding an error', () => {
   })
 
   it('throws on a status that is not 2xx, so core sends the error itself', async () => {
-    for (const status of [301, 400, 429, 500]) await expect(forwardWith(error, setup({}, status).deps)).rejects.toThrow(String(status))
+    for (const status of [301, 400, 500]) await expect(forwardWith(error, setup({}, status).deps)).rejects.toThrow(String(status))
   })
 
   it('throws, without repeating the key, on a DSN that is bad or not on its server', async () => {
@@ -133,6 +133,56 @@ describe('forwarding an error', () => {
     expect(String(bad)).not.toContain('abcdef0123456789')
     await expect(forwardWith(error, setup({ server: 'https://elsewhere.example.org' }).deps)).rejects.toThrow(/not on the server/)
     await expect(forwardWith(error, setup({ server: '' }).deps)).rejects.toThrow(/server address/)
+  })
+
+  it('answers sent on 429, so core does not send the error again while the server is overloaded', async () => {
+    const { deps, calls } = setup({}, 429)
+    expect(await forwardWith(error, deps)).toBe('sent')
+    expect(calls).toHaveLength(1)
+  })
+
+  it('sends a repeat of an error group at most once a minute; new and reopened ones always', async () => {
+    const sent = new Map<string, number>()
+    const { deps, calls } = setup()
+    const at = Date.parse('2026-11-11T10:00:00Z')
+    const repeat = { ...error, occurrence: 'repeat' as const }
+    for (const [offset, occurrence] of [[0, 'repeat'], [1000, 'repeat'], [2000, 'repeat'], [3000, 'new'], [4000, 'reopened']] as const) {
+      const now = at + offset
+      if (!repeatSentLately({ ...repeat, occurrence }, sent, now)) await forwardWith({ ...repeat, occurrence }, { ...deps, sent, clock: () => now })
+    }
+    // The first repeat, then the new and the reopened one: the two repeats within the minute were left out.
+    expect(calls).toHaveLength(3)
+    expect(repeatSentLately(repeat, sent, at + 4000 + REPEAT_EVERY_MS - 1)).toBe(true)
+    expect(repeatSentLately(repeat, sent, at + 4000 + REPEAT_EVERY_MS)).toBe(false)
+    // Another group's repeat is its own.
+    expect(repeatSentLately({ ...repeat, groupId: 'g2' }, sent, at + 1000)).toBe(false)
+  })
+
+  it('times the request from when core asked, so it never outlives the limit of core and goes twice', async () => {
+    const { deps } = setup()
+    let signal: AbortSignal | undefined
+    // Core asked 4.4 s ago (a slow settings read): 100 ms are left of the plugin's 4.5 s.
+    const deadline = Date.now() + 100
+    await forwardWith(error, { ...deps, deadline, fetch: async (_url, init) => {
+      signal = init.signal ?? undefined
+      await new Promise(resolve => setTimeout(resolve, 300))
+      return new Response(null, { status: 200 })
+    } })
+    expect(signal?.aborted).toBe(true)
+    // Past the deadline already: nothing is sent at all.
+    const late = setup()
+    await expect(forwardWith(error, { ...late.deps, deadline: Date.now() - 1 })).rejects.toThrow(/no time left/)
+    expect(late.calls).toHaveLength(0)
+  })
+
+  it('reports a bad DSN, or one not on its server, as the health of the plugin, without repeating the key', () => {
+    const base = setup().deps.settings
+    expect(healthOf(base)).toEqual({ ok: true })
+    expect(healthOf({ ...base, dsn: '', otherDsn: '' })).toEqual({ ok: true })
+    const bad = healthOf({ ...base, dsn: 'http://abcdef0123456789@errors.example.org/7' })
+    expect(bad).toEqual({ ok: false, note: expect.stringMatching(/default destination's DSN is not a Sentry DSN/) })
+    expect(JSON.stringify(bad)).not.toContain('abcdef0123456789')
+    expect(healthOf({ ...base, otherServer: 'https://elsewhere.example.org' })).toEqual({ ok: false, note: expect.stringMatching(/other destination: the DSN is not on the server address/) })
   })
 
   it('lets a failing fetch (a refused host, a timeout) reach core as a throw', async () => {
