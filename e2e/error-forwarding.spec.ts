@@ -1,0 +1,55 @@
+import { expect, test } from '@playwright/test'
+
+/*
+ * The admin, against SHADE's test instance with this plugin installed as a package (SHADE's e2e/plugin-config.ts).
+ * Run with `pnpm test:e2e` after building SHADE. The plugin has no screen of its own: its settings are its admin.
+ */
+test.beforeEach(async ({ page }) => {
+  expect((await page.request.put('/api/plugins/catalog/error-forwarding/enabled', { data: { enabled: true } })).ok()).toBe(true)
+})
+
+interface CatalogPlugin { name: string, settings: { values: Record<string, unknown>, secrets: Record<string, boolean> } }
+const settingsOf = async (request: import('@playwright/test').APIRequestContext) =>
+  ((await (await request.get('/api/plugins/catalog')).json()) as CatalogPlugin[]).find(plugin => plugin.name === 'error-forwarding')!.settings
+
+test('keeps a destination\'s server and DSN, the DSN encrypted and never shown again', async ({ page }) => {
+  await page.goto('/plugin-settings/error-forwarding')
+  const form = page.getByTestId('plugin-settings-form')
+  // The fields under the plugin's own headings, in its own texts.
+  await expect(form.getByRole('heading', { name: 'Default server' })).toBeVisible()
+  await expect(form.getByRole('heading', { name: 'Other server' })).toBeVisible()
+  await expect(form.getByRole('heading', { name: 'Rules' })).toBeVisible()
+
+  const server = `https://errors-${Date.now()}.example.org`
+  const dsn = `${server.replace('https://', 'https://public-key@')}/42`
+  await form.getByLabel('Server address').first().fill(server)
+  await form.getByLabel('DSN').first().fill(dsn)
+  await form.getByLabel('Environment name').fill('e2e')
+  await form.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Settings saved').first()).toBeVisible()
+
+  const saved = await settingsOf(page.request)
+  expect(saved.values).toMatchObject({ server, environment: 'e2e' })
+  expect(saved.secrets).toMatchObject({ dsn: true, otherDsn: false })
+  // The DSN holds a key: never sent back to the browser.
+  expect(JSON.stringify(saved)).not.toContain('public-key')
+
+  await page.reload()
+  const reloaded = page.getByTestId('plugin-settings-form')
+  await expect(reloaded.getByLabel('Server address').first()).toHaveValue(server)
+  await expect(reloaded.getByLabel('DSN').first()).toHaveValue('')
+  await expect(reloaded.getByText('Saved. Type a new value to replace it.')).toBeVisible()
+})
+
+test('keeps a rule that leaves an error source to SHADE\'s own reporting', async ({ page }) => {
+  await page.goto('/plugin-settings/error-forwarding')
+  const form = page.getByTestId('plugin-settings-form')
+  await form.getByRole('button', { name: 'Add a rule' }).click()
+  await form.getByRole('combobox', { name: 'Where it happened' }).click()
+  await page.getByRole('option', { name: 'The site\'s browser' }).click()
+  await form.getByRole('combobox', { name: 'Then' }).click()
+  await page.getByRole('option', { name: 'Don\'t forward' }).click()
+  await form.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Settings saved').first()).toBeVisible()
+  expect((await settingsOf(page.request)).values.rules).toEqual([expect.objectContaining({ source: 'site', to: 'none' })])
+})
