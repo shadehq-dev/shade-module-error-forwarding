@@ -52,4 +52,6 @@ EU, and the client must know of it (decision 0018).
 ## Code
 
 `plugin.ts` (manifest), `shared/rules.ts` (rules), `shared/settings.ts` (the form), `server/forward.ts` (DSN, envelope,
-the send, the once-a-minute repeats, the health check). Tests are in `test/`, mirroring those paths. `pnpm typecheck`, `pnpm test`.
+the send, the once-a-minute repeats, the health check). Tests are in `test/`, mirroring those paths. `pnpm typecheck`, `pnpm test`;
+`pnpm test:e2e` runs `e2e/error-forwarding.spec.ts` against SHADE's test instance with this plugin installed as a package
+(its settings form: a destination kept with its DSN encrypted and never shown again, a rule kept).
