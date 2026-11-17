@@ -1,10 +1,12 @@
 import type { ReportedError } from '@shadestack/plugin-sdk/server'
 import { describe, expect, it } from 'vitest'
+import { OutboundFailure } from '@shadestack/plugin-sdk/server'
 import { destinationProblem, forwardWith, healthOf, parseDsn, REPEAT_EVERY_MS, repeatSentLately, sentryEnvelope, sentryEvent, stackFrames, type ForwardDeps } from '../../server/forward.ts'
 
 const error: ReportedError = {
   groupId: 'g1',
   source: 'hook',
+  level: 'error',
   plugin: 'commerce',
   name: 'TypeError',
   message: 'x is not a function',
@@ -92,6 +94,11 @@ describe('the envelope', () => {
     // SHADE's own errors stay Node's, with no addresses taken for scripts.
     expect(sentryEvent(error, options).platform).toBe('node')
     expect(stackFrames('add@https://example.org/_astro/cart.js:1:2041')).toBeNull()
+  })
+
+  it('sends SHADE’s warning at the error server’s warning level', () => {
+    expect(sentryEvent({ ...error, level: 'warning' }, { eventId: 'e', environment: null, now: NOW }).level).toBe('warning')
+    expect(sentryEvent(error, { eventId: 'e', environment: null, now: NOW }).level).toBe('error')
   })
 
   it('sends a stack in another format as text, and holds nothing but the error\'s fields', () => {
@@ -270,5 +277,35 @@ describe('forwarding an error', () => {
   it('lets a failing fetch (a refused host, a timeout) reach core as a throw', async () => {
     const { deps } = setup()
     await expect(forwardWith(error, { ...deps, fetch: async () => { throw new Error('refused') } })).rejects.toThrow('refused')
+  })
+})
+
+describe('a send SHADE refused over its limit (decision 0008 point 3)', () => {
+  it("is recorded and kept in the instance, never retried by core's own port and never an error", async () => {
+    const { deps } = setup()
+    const recorded: (number | null)[] = []
+    const retryAt = Date.now() + 30_000
+    const answer = await forwardWith(error, {
+      ...deps,
+      fetch: async () => {
+        throw new OutboundFailure('throttled', 'errors.example.org', undefined, retryAt)
+      },
+      onThrottled: at => void recorded.push(at)
+    })
+    expect(answer).toBe('kept')
+    expect(recorded).toEqual([retryAt])
+  })
+
+  it('does not hide any other failure: a connection that failed still throws, so core sends the error itself', async () => {
+    const { deps } = setup()
+    await expect(forwardWith(error, {
+      ...deps,
+      fetch: async () => {
+        throw new OutboundFailure('connection', 'errors.example.org')
+      },
+      onThrottled: () => {
+        throw new Error('not recorded')
+      }
+    })).rejects.toMatchObject({ reason: 'connection' })
   })
 })

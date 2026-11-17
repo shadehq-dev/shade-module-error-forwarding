@@ -72,11 +72,14 @@ Why an address next to each DSN: the plugin's `network` capability is `{ hosts: 
 (beside `http`, for the build route). SHADE allows the origin of a named setting's current value (https, public addresses only) and refuses an address with a
 key in it, so the DSN cannot be that setting. Nothing else can be called.
 
+SHADE limits a plugin's calls to each host (120 a minute unless a plugin or an admin sets fewer; decision 0008 point 3). A send over the limit is refused at once: the plugin answers `'kept'` (the error stays in the instance's error log; core's own port does not send it either, or the limit would be bypassed) and records it in its kv (`throttled-sends`: the count in all; `last-throttled-send`: when), which is why the plugin has a `kv` capability. The Plugins page shows the refused calls per host.
+
 ## What is sent
 
 One Sentry envelope with one `event` item, built here (no Sentry package), in the format of core's own sender: the
 `ReportedError` fields (name, message, stack, source, plugin, request id, the site build's release or SHADE's
-version) and the environment name. No user, request, server name or breadcrumbs. Before it is built, the plugin hides
+version), its level (SHADE's `error` or `warning` as the error server's level of the same name) and the environment
+name. No user, request, server name or breadcrumbs. Before it is built, the plugin hides
 the **Privacy** settings' patterns on top of core's scrubbing and leaves out what the matching rule drops (a dropped
 message drops the stack's text too, keeping its frames).
 
