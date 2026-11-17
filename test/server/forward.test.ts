@@ -181,7 +181,7 @@ describe('forwarding an error', () => {
     await forwardWith(leaky, strict.deps)
     const event = JSON.parse(String(strict.calls[0]!.init.body).split('\n')[2]!) as { exception: { values: { value: string, stacktrace: { frames: { lineno: number }[] } }[] }, extra?: unknown }
     const value = event.exception.values[0]!.value
-    expect(value).toBe('Order [number] for [hidden] failed: call [number], IBAN [iban], id [id]')
+    expect(value).toBe('Order [number:10] for [hidden] failed: call [number:11], IBAN [iban], id [id]')
     // The frames keep their lines and columns, which the error server needs.
     expect(event.exception.values[0]!.stacktrace.frames[0]!.lineno).toBe(123456)
     for (const secret of ['2026111734', 'Bakkerij', '12345678', 'NL91', '0b5c2d8e']) expect(String(strict.calls[0]!.init.body)).not.toContain(secret)
