@@ -61,7 +61,7 @@
       "dropStack": "Leave out the stack",
       "dropRequestId": "Leave out the request id",
       "hideNumbers": "Hide long numbers and ids",
-      "hideNumbersHelp": "Before an error leaves, numbers of six digits or more (phone, customer and citizen numbers), IBANs and ids are replaced. SHADE already removes email and IP addresses, query strings and tokens.",
+      "hideNumbersHelp": "Before an error leaves, numbers of six digits or more (phone, customer and citizen numbers), IBANs and ids are replaced, a number by how many digits it had, such as [number:9]. Dates, times and Unix timestamps stay, so you still see when something happened. SHADE already removes email and IP addresses, query strings and tokens.",
       "hiddenWords": "Words to hide",
       "hiddenWordsHelp": "Texts that never leave in an error, whatever their case, such as a client name. At least 3 characters.",
       "addHiddenWord": "Add a word",

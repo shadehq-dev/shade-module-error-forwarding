@@ -61,7 +61,7 @@
       "dropStack": "Stack weglaten",
       "dropRequestId": "Request-id weglaten",
       "hideNumbers": "Lange nummers en id's verbergen",
-      "hideNumbersHelp": "Voordat een fout vertrekt, worden nummers van zes cijfers of meer (telefoon-, klant- en burgerservicenummers), IBAN's en id's vervangen. SHADE haalt e-mail- en IP-adressen, querystrings en tokens er al uit.",
+      "hideNumbersHelp": "Voordat een fout vertrekt, worden nummers van zes cijfers of meer (telefoon-, klant- en burgerservicenummers), IBAN's en id's vervangen, een nummer door het aantal cijfers dat het had, zoals [number:9]. Datums, tijden en Unix-tijdstempels blijven staan, zodat je nog ziet wanneer iets gebeurde. SHADE haalt e-mail- en IP-adressen, querystrings en tokens er al uit.",
       "hiddenWords": "Woorden om te verbergen",
       "hiddenWordsHelp": "Teksten die nooit met een fout meegaan, in welke hoofdletters ook, zoals een klantnaam. Minstens 3 tekens.",
       "addHiddenWord": "Woord toevoegen",
