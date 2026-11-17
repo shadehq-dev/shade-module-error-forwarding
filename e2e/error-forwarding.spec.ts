@@ -19,20 +19,26 @@ test('keeps a destination\'s server and DSN, the DSN encrypted and never shown a
   await expect(form.getByRole('heading', { name: 'Default server' })).toBeVisible()
   await expect(form.getByRole('heading', { name: 'Other server' })).toBeVisible()
   await expect(form.getByRole('heading', { name: 'Rules' })).toBeVisible()
+  await expect(form.getByRole('heading', { name: 'Site builds' })).toBeVisible()
 
   const server = `https://errors-${Date.now()}.example.org`
   const dsn = `${server.replace('https://', 'https://public-key@')}/42`
   await form.getByLabel('Server address').first().fill(server)
   await form.getByLabel('DSN').first().fill(dsn)
   await form.getByLabel('Environment name').fill('e2e')
+  // The site builds' release marker (plan ER1): its token is a secret too.
+  await form.getByLabel('Auth token').fill('release-token-e2e')
+  await form.getByLabel('Organisation').fill('shade')
+  await form.getByLabel('Project').fill('site')
   await form.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText('Settings saved').first()).toBeVisible()
 
   const saved = await settingsOf(page.request)
-  expect(saved.values).toMatchObject({ server, environment: 'e2e' })
-  expect(saved.secrets).toMatchObject({ dsn: true, otherDsn: false })
-  // The DSN holds a key: never sent back to the browser.
+  expect(saved.values).toMatchObject({ server, environment: 'e2e', organisation: 'shade', project: 'site' })
+  expect(saved.secrets).toMatchObject({ dsn: true, otherDsn: false, releaseToken: true })
+  // The DSN and the token hold keys: never sent back to the browser.
   expect(JSON.stringify(saved)).not.toContain('public-key')
+  expect(JSON.stringify(saved)).not.toContain('release-token-e2e')
 
   await page.reload()
   const reloaded = page.getByTestId('plugin-settings-form')

@@ -24,6 +24,18 @@ settings), so the plugin's request has ended before core gives up and sends the 
 A DSN that is not a Sentry DSN, or not on its server's address, shows as the plugin's own health on the Plugins page
 (`health`, checked every 5 minutes): the settings form cannot check it when it is saved. Browser errors reach the plugin only with `SHADE_ERROR_REPORTING_SITE=true` (core's gate).
 
+## Site builds (plan ER1)
+
+A site error's report may name the site build it came from (`reportErrors({ release })`, core's `ReportedError.release`):
+the event's release is then that build's, where SHADE's own errors carry `shade@<version>`. When the site's build is
+done it posts its release to `POST /api/plugins/error-forwarding/builds` (`auth: 'token'`, the action `build.report`:
+only the site's build token; 30 a minute per token), with the build's start and end. On the server site errors go to (by
+the rules), with the auth token, organisation and project of the **Site builds** settings, the plugin creates the release
+(`POST /api/0/organizations/<org>/releases/`, 208 when it exists) and a deploy of it (`…/releases/<release>/deploys/`,
+the server's word; in SHADE a build). A 404 or 405 to the deploy keeps the release only (a server without deploys).
+Nothing is sent while site errors are off or not forwarded, or without a DSN, token, organisation or project; the answer
+says which (`{ marked: false, skipped }`). A marked build is audited (`error-forwarding.build.mark`).
+
 ## Settings
 
 | Setting | Meaning |
@@ -33,16 +45,17 @@ A DSN that is not a Sentry DSN, or not on its server's address, shows as the plu
 | Forward errors that browsers wrote | Default off. |
 | Other server: address, DSN | A second destination for rules. |
 | Rules | Up to 20, in order. Each: `source` (`any`, `api`, `hook`, `job`, `sandbox`, `site`, `plugin`), optional `plugin` (a name), and `to` (`default`, `other`, `none`). The first match wins; no match goes to the default. |
+| Site builds: auth token, organisation, project | Where the site's builds are marked (above). The token (`project:releases`) is a secret. |
 
-Why an address next to each DSN: the plugin's `network` capability is `{ hosts: [], fromSettings: ['server', 'otherServer'] }`.
-SHADE allows the origin of a named setting's current value (https, public addresses only) and refuses an address with a
+Why an address next to each DSN: the plugin's `network` capability is `{ hosts: [], fromSettings: ['server', 'otherServer'] }`
+(beside `http`, for the build route). SHADE allows the origin of a named setting's current value (https, public addresses only) and refuses an address with a
 key in it, so the DSN cannot be that setting. Nothing else can be called.
 
 ## What is sent
 
 One Sentry envelope with one `event` item, built here (no Sentry package), in the format of core's own sender: the
-`ReportedError` fields (name, message, stack, source, plugin, request id, SHADE's version as the release) and the
-environment name. No user, request, server name or breadcrumbs.
+`ReportedError` fields (name, message, stack, source, plugin, request id, the site build's release or SHADE's
+version) and the environment name. No user, request, server name or breadcrumbs.
 
 ## Privacy
 
@@ -52,6 +65,7 @@ EU, and the client must know of it (decision 0018).
 ## Code
 
 `plugin.ts` (manifest), `shared/rules.ts` (rules), `shared/settings.ts` (the form), `server/forward.ts` (DSN, envelope,
-the send, the once-a-minute repeats, the health check). Tests are in `test/`, mirroring those paths. `pnpm typecheck`, `pnpm test`;
+the send, the once-a-minute repeats, the health check), `shared/builds.ts` (the build route's input), `server/builds.ts`
+(the release marker). Tests are in `test/`, mirroring those paths. `pnpm typecheck`, `pnpm test`;
 `pnpm test:e2e` runs `e2e/error-forwarding.spec.ts` against SHADE's test instance with this plugin installed as a package
-(its settings form: a destination kept with its DSN encrypted and never shown again, a rule kept).
+(its settings form: a destination kept with its DSN and release token encrypted and never shown again, a rule kept).

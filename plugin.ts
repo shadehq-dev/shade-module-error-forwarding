@@ -1,7 +1,9 @@
 import { definePlugin } from '@shadestack/plugin-sdk/server'
+import { markBuild } from './server/builds.ts'
 import { forward, health } from './server/forward.ts'
 import { HOST_SETTINGS, SECRET_SETTINGS, SETTINGS_FIELDS } from './shared/settings.ts'
 
+export * from './shared/builds.ts'
 export * from './shared/rules.ts'
 export * from './shared/settings.ts'
 
@@ -15,13 +17,27 @@ export default definePlugin({
   version: '0.1.0',
   shade: '^0.1.0',
   description: 'Sends the errors SHADE stores to a GlitchTip or Sentry you choose, with rules for which go where.',
-  // What it may do (SHADE decision 0008): call the servers whose addresses are in its settings. Nothing else; the
-  // servers are the client's to choose, so no host is fixed here.
-  capabilities: { network: { hosts: [], fromSettings: [...HOST_SETTINGS] } },
+  // What it may do (SHADE decision 0008): call the servers whose addresses are in its settings, and take the site
+  // build's release marker on its token route. Nothing else; the servers are the client's to choose, so no host is
+  // fixed here.
+  capabilities: { http: {}, network: { hosts: [], fromSettings: [...HOST_SETTINGS] } },
 
   settings: { fields: SETTINGS_FIELDS, secrets: [...SECRET_SETTINGS] },
 
   errorForwarding: { forward },
+
+  server: {
+    routes: [
+      {
+        // The site's build names its release when it is done (plan ER1), with the site's build token.
+        method: 'POST',
+        path: '/builds',
+        auth: 'token',
+        rateLimit: { limit: 30, windowMs: 60_000, key: 'token' },
+        handler: (ctx, request) => markBuild(ctx, request.body)
+      }
+    ]
+  },
 
   // A DSN that is not one, or not on its server, shows on the Plugins page (the form cannot check it on save).
   health,

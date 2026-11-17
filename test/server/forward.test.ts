@@ -11,6 +11,7 @@ const error: ReportedError = {
   stack: 'TypeError: x is not a function\n    at run (file:///app/a.ts:10:5)\n    at file:///app/b.ts:3:1',
   requestId: 'req-1',
   version: '0.1.0',
+  release: null,
   reported: 'server',
   occurrence: 'new'
 }
@@ -66,6 +67,12 @@ describe('the envelope', () => {
       ] } }] },
       tags: { source: 'hook', plugin: 'commerce', request_id: 'req-1' }
     })
+  })
+
+  it('carries the site build a site error names as its release, SHADE\'s version for the rest (plan ER1)', () => {
+    const options = { eventId: 'e'.repeat(32), environment: null, now: NOW }
+    expect(sentryEvent(error, options).release).toBe('shade@0.1.0')
+    expect(sentryEvent({ ...error, source: 'site', plugin: null, reported: 'browser', release: 'site@2026-11-17.1' }, options).release).toBe('site@2026-11-17.1')
   })
 
   it('sends a stack in another format as text, and holds nothing but the error\'s fields', () => {
