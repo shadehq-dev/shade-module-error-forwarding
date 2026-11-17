@@ -107,7 +107,8 @@ export function sentryEvent(error: ReportedError, options: { eventId: string, en
     timestamp: options.now.getTime() / 1000,
     // A browser's error is JavaScript to the error server, which then applies the site's source maps (plan ER2).
     platform: browser ? 'javascript' : 'node',
-    level: 'error',
+    // SHADE's level, `error` or `warning`, is the error server's of the same name (SHADE decision 0019 point 2).
+    level: error.level,
     release: error.release ?? `shade@${error.version}`,
     ...(options.environment ? { environment: options.environment } : {}),
     exception: { values: [{ type: error.name, value: error.message, ...(frames ? { stacktrace: { frames } } : {}) }] },

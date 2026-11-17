@@ -6,7 +6,7 @@ import type { Rule } from '../../shared/rules.ts'
 const strict = { numbers: true, words: ['Voorbeeld'] }
 const rule = (over: Partial<Rule>): Rule => ({ source: 'any', plugin: null, to: 'default', sampleRate: 100, dropMessage: false, dropStack: false, dropRequestId: false, ...over })
 const browser: ReportedError = {
-  groupId: 'g', source: 'site', plugin: null, name: 'TypeError', message: 'cart 123456 of voorbeeld', requestId: null, version: '0.1.0',
+  groupId: 'g', source: 'site', level: 'error', plugin: null, name: 'TypeError', message: 'cart 123456 of voorbeeld', requestId: null, version: '0.1.0',
   release: 'site@1', reported: 'browser', occurrence: 'new',
   stack: 'TypeError: cart 123456 of voorbeeld\nadd@https://example.org/_astro/cart.js:1:204123\n@https://example.org/_astro/index.js:1:77'
 }

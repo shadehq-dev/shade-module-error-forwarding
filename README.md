@@ -78,7 +78,8 @@ SHADE limits a plugin's calls to each host (120 a minute unless a plugin or an a
 
 One Sentry envelope with one `event` item, built here (no Sentry package), in the format of core's own sender: the
 `ReportedError` fields (name, message, stack, source, plugin, request id, the site build's release or SHADE's
-version) and the environment name. No user, request, server name or breadcrumbs. Before it is built, the plugin hides
+version), its level (SHADE's `error` or `warning` as the error server's level of the same name) and the environment
+name. No user, request, server name or breadcrumbs. Before it is built, the plugin hides
 the **Privacy** settings' patterns on top of core's scrubbing and leaves out what the matching rule drops (a dropped
 message drops the stack's text too, keeping its frames).
 

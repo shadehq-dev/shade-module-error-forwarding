@@ -6,6 +6,7 @@ import { destinationProblem, forwardWith, healthOf, parseDsn, REPEAT_EVERY_MS, r
 const error: ReportedError = {
   groupId: 'g1',
   source: 'hook',
+  level: 'error',
   plugin: 'commerce',
   name: 'TypeError',
   message: 'x is not a function',
@@ -93,6 +94,11 @@ describe('the envelope', () => {
     // SHADE's own errors stay Node's, with no addresses taken for scripts.
     expect(sentryEvent(error, options).platform).toBe('node')
     expect(stackFrames('add@https://example.org/_astro/cart.js:1:2041')).toBeNull()
+  })
+
+  it('sends SHADE’s warning at the error server’s warning level', () => {
+    expect(sentryEvent({ ...error, level: 'warning' }, { eventId: 'e', environment: null, now: NOW }).level).toBe('warning')
+    expect(sentryEvent(error, { eventId: 'e', environment: null, now: NOW }).level).toBe('error')
   })
 
   it('sends a stack in another format as text, and holds nothing but the error\'s fields', () => {

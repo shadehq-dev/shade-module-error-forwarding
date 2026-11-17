@@ -6,7 +6,7 @@ import errorForwarding from '../../plugin.ts'
 import { markBuild } from '../../server/builds.ts'
 import { forward, health } from '../../server/forward.ts'
 
-const error: ReportedError = { groupId: 'g', source: 'api', plugin: null, name: 'Error', message: 'boom', stack: null, requestId: null, version: '0.1.0', release: null, reported: 'server', occurrence: 'new' }
+const error: ReportedError = { groupId: 'g', source: 'api', level: 'error', plugin: null, name: 'Error', message: 'boom', stack: null, requestId: null, version: '0.1.0', release: null, reported: 'server', occurrence: 'new' }
 const pluginsDir = fileURLToPath(new URL('../../..', import.meta.url))
 
 // The manifest part loads in SHADE's plugin loader, and `forward` reads its settings through the instance. The send
