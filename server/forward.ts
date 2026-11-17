@@ -59,19 +59,37 @@ export function destinationProblem(server: string | null | undefined, dsn: Dsn):
 interface StackFrame {
   function?: string
   filename: string
+  /** A browser's frame: the script's full address, by which the error server finds its source map (plan ER2). */
+  abs_path?: string
   lineno: number
   colno: number
 }
 
 const V8_FRAME = /^\s*at (?:(.+?) \()?(.+?):(\d+):(\d+)\)?\s*$/
+/** Firefox's and Safari's frames: `name@address:line:column`. */
+const GECKO_FRAME = /^\s*(?:(.*?)@)?(.+?):(\d+):(\d+)\s*$/
 
-/** The frames of a V8 stack, oldest call first as Sentry wants them; null in another format (then it goes as text). */
-export function stackFrames(stack: string): StackFrame[] | null {
+/**
+ * The frames of a stack, oldest call first as Sentry wants them; null in another format (then it goes as text). V8's
+ * (`at name (address:line:column)`); for a browser's, also Firefox's and Safari's (`name@address:line:column`), and
+ * each frame with an https address keeps it as `abs_path`, so the error server can apply the site's source maps.
+ */
+export function stackFrames(stack: string, browser = false): StackFrame[] | null {
+  const v8 = stack.split('\n').filter(item => item.trim().startsWith('at '))
+  const lines = v8.length || !browser ? v8 : stack.split('\n').filter(item => item.includes('@') || /:\d+:\d+\s*$/.test(item))
+  const pattern = v8.length ? V8_FRAME : GECKO_FRAME
   const frames: StackFrame[] = []
-  for (const line of stack.split('\n').filter(item => item.trim().startsWith('at '))) {
-    const match = V8_FRAME.exec(line)
+  for (const line of lines) {
+    const match = pattern.exec(line)
     if (!match) return null
-    frames.push({ ...(match[1] ? { function: match[1] } : {}), filename: match[2]!, lineno: Number(match[3]), colno: Number(match[4]) })
+    const address = match[2]!
+    frames.push({
+      ...(match[1] ? { function: match[1] } : {}),
+      filename: address,
+      ...(browser && address.startsWith('https://') ? { abs_path: address } : {}),
+      lineno: Number(match[3]),
+      colno: Number(match[4])
+    })
   }
   return frames.length ? frames.reverse() : null
 }
@@ -81,11 +99,13 @@ export function stackFrames(stack: string): StackFrame[] | null {
  * The release is the site build's for a site error that named one (plan ER1), else SHADE's version.
  */
 export function sentryEvent(error: ReportedError, options: { eventId: string, environment: string | null, now: Date }): Record<string, unknown> {
-  const frames = error.stack ? stackFrames(error.stack) : null
+  const browser = error.reported === 'browser'
+  const frames = error.stack ? stackFrames(error.stack, browser) : null
   return {
     event_id: options.eventId,
     timestamp: options.now.getTime() / 1000,
-    platform: 'node',
+    // A browser's error is JavaScript to the error server, which then applies the site's source maps (plan ER2).
+    platform: browser ? 'javascript' : 'node',
     level: 'error',
     release: error.release ?? `shade@${error.version}`,
     ...(options.environment ? { environment: options.environment } : {}),

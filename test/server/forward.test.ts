@@ -75,6 +75,25 @@ describe('the envelope', () => {
     expect(sentryEvent({ ...error, source: 'site', plugin: null, reported: 'browser', release: 'site@2026-11-17.1' }, options).release).toBe('site@2026-11-17.1')
   })
 
+  it('sends a browser\'s error as JavaScript with each script\'s address, so the server applies the site\'s source maps (plan ER2)', () => {
+    const options = { eventId: 'e'.repeat(32), environment: null, now: NOW }
+    const chrome = 'TypeError: x is undefined\n    at add (https://example.org/_astro/cart.B1c2.js:1:2041)\n    at https://example.org/_astro/index.D3e4.js:1:77'
+    const event = sentryEvent({ ...error, source: 'site', plugin: null, reported: 'browser', release: 'site@1', stack: chrome }, options)
+    expect(event.platform).toBe('javascript')
+    expect((event.exception as { values: { stacktrace: unknown }[] }).values[0]!.stacktrace).toEqual({ frames: [
+      { filename: 'https://example.org/_astro/index.D3e4.js', abs_path: 'https://example.org/_astro/index.D3e4.js', lineno: 1, colno: 77 },
+      { function: 'add', filename: 'https://example.org/_astro/cart.B1c2.js', abs_path: 'https://example.org/_astro/cart.B1c2.js', lineno: 1, colno: 2041 }
+    ] })
+    // Firefox and Safari write their frames another way.
+    expect(stackFrames('add@https://example.org/_astro/cart.js:1:2041\n@https://example.org/_astro/index.js:1:77\n', true)).toEqual([
+      { filename: 'https://example.org/_astro/index.js', abs_path: 'https://example.org/_astro/index.js', lineno: 1, colno: 77 },
+      { function: 'add', filename: 'https://example.org/_astro/cart.js', abs_path: 'https://example.org/_astro/cart.js', lineno: 1, colno: 2041 }
+    ])
+    // SHADE's own errors stay Node's, with no addresses taken for scripts.
+    expect(sentryEvent(error, options).platform).toBe('node')
+    expect(stackFrames('add@https://example.org/_astro/cart.js:1:2041')).toBeNull()
+  })
+
   it('sends a stack in another format as text, and holds nothing but the error\'s fields', () => {
     expect(stackFrames('a@b.js:1:2')).toBeNull()
     const event = sentryEvent({ ...error, stack: 'a@b.js:1:2', plugin: null, requestId: null }, { eventId: 'e', environment: null, now: NOW })

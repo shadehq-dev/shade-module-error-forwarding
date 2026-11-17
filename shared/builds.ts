@@ -22,4 +22,7 @@ export type BuildMarkerInput = z.infer<typeof BuildMarkerInput>
  */
 export type BuildMarkerAnswer =
   | { marked: true, deploy: 'created' | 'unsupported' }
-  | { marked: false, skipped: 'site-errors-off' | 'not-forwarded' | 'no-dsn' | 'no-release-settings' }
+  | { marked: false, skipped: BuildMarkerSkip }
+
+/** Why nothing went to the error server: site errors off or not forwarded, no DSN where they go, or no token or slugs. */
+export type BuildMarkerSkip = 'site-errors-off' | 'not-forwarded' | 'no-dsn' | 'no-release-settings'
