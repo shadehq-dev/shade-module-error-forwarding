@@ -20,6 +20,10 @@ test('keeps a destination\'s server and DSN, the DSN encrypted and never shown a
   await expect(form.getByRole('heading', { name: 'Other server' })).toBeVisible()
   await expect(form.getByRole('heading', { name: 'Rules' })).toBeVisible()
   await expect(form.getByRole('heading', { name: 'Site builds' })).toBeVisible()
+  await expect(form.getByRole('heading', { name: 'Privacy' })).toBeVisible()
+  // Strict by default (plan ER3): browsers' errors stay here, and long numbers and ids are hidden.
+  await expect(form.getByRole('combobox', { name: 'Errors that browsers wrote' })).toContainText('Keep them here')
+  await expect(form.getByLabel('Hide long numbers and ids')).toBeChecked()
 
   const server = `https://errors-${Date.now()}.example.org`
   const dsn = `${server.replace('https://', 'https://public-key@')}/42`
@@ -56,7 +60,10 @@ test('keeps a rule that leaves an error source to SHADE\'s own reporting', async
   await page.getByRole('option', { name: 'The site\'s browser' }).click()
   await form.getByRole('combobox', { name: 'Then' }).click()
   await page.getByRole('option', { name: 'Don\'t forward' }).click()
+  // Of these errors, a tenth, without their request id (plan ER3).
+  await form.getByLabel('Share sent (%)').fill('10')
+  await form.getByLabel('Leave out the request id').click()
   await form.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText('Settings saved').first()).toBeVisible()
-  expect((await settingsOf(page.request)).values.rules).toEqual([expect.objectContaining({ source: 'site', to: 'none' })])
+  expect((await settingsOf(page.request)).values.rules).toEqual([expect.objectContaining({ source: 'site', to: 'none', sampleRate: 10, dropRequestId: true, dropMessage: false })])
 })

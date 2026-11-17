@@ -13,7 +13,7 @@ const input = { release: 'site@20261117.101500', path: '/_astro/index.B1c2.js', 
 const sha1 = (data: Uint8Array) => createHash('sha1').update(data).digest('hex')
 
 const settings = (over: Partial<BuildMarkerSettings> = {}): BuildMarkerSettings => ({
-  server: 'https://errors.example.org', dsn: DSN, environment: '', siteErrors: true, otherServer: '', otherDsn: '',
+  server: 'https://errors.example.org', dsn: DSN, environment: '', siteErrors: 'forward', otherServer: '', otherDsn: '',
   rules: [], releaseToken: 'sntrys_token', organisation: 'shade', project: 'site', ...over
 })
 
@@ -81,8 +81,8 @@ describe('source maps of the site’s scripts (plan ER2)', () => {
 
   it('sends nothing where the build’s release would not go, and refuses what is not a script and a map first', async () => {
     const remote = server()
-    expect(await uploadSourceMapWith(input, { settings: settings({ siteErrors: false }), fetch: remote.fetch })).toEqual({ uploaded: false, skipped: 'site-errors-off' })
-    expect(await uploadSourceMapWith(input, { settings: settings({ rules: [{ source: 'site', plugin: null, to: 'none' }] }), fetch: remote.fetch })).toEqual({ uploaded: false, skipped: 'not-forwarded' })
+    expect(await uploadSourceMapWith(input, { settings: settings({ siteErrors: 'keep' }), fetch: remote.fetch })).toEqual({ uploaded: false, skipped: 'site-errors-off' })
+    expect(await uploadSourceMapWith(input, { settings: settings({ rules: [{ source: 'site', plugin: null, to: 'none', sampleRate: 100, dropMessage: false, dropStack: false, dropRequestId: false }] }), fetch: remote.fetch })).toEqual({ uploaded: false, skipped: 'not-forwarded' })
     expect(await uploadSourceMapWith(input, { settings: settings({ releaseToken: '' }), fetch: remote.fetch })).toEqual({ uploaded: false, skipped: 'no-release-settings' })
     await expect(uploadSourceMapWith({ ...input, map: pack('{"version":2}') }, { settings: settings(), fetch: remote.fetch })).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(uploadSourceMapWith({ ...input, source: Buffer.from('not gzip').toString('base64') }, { settings: settings(), fetch: remote.fetch })).rejects.toMatchObject({ code: 'VALIDATION' })

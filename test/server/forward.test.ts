@@ -22,7 +22,7 @@ const NOW = new Date('2026-11-11T10:00:00Z')
 function setup(settings: Partial<ForwardDeps['settings']> = {}, status = 200) {
   const calls: { url: string, init: RequestInit }[] = []
   const deps: ForwardDeps = {
-    settings: { server: 'https://errors.example.org', dsn: DSN, environment: '', siteErrors: false, otherServer: 'https://other.example.net', otherDsn: OTHER, rules: [], ...settings },
+    settings: { server: 'https://errors.example.org', dsn: DSN, environment: '', siteErrors: 'keep', otherServer: 'https://other.example.net', otherDsn: OTHER, rules: [], hideNumbers: true, hiddenWords: [], ...settings },
     fetch: async (url, init) => {
       calls.push({ url, init })
       return new Response(null, { status })
@@ -122,7 +122,7 @@ describe('forwarding an error', () => {
   })
 
   it('sends to the other server when a rule says so, and declines when a rule says not to forward', async () => {
-    const { deps, calls } = setup({ rules: [{ source: 'hook', plugin: 'commerce', to: 'other' }, { source: 'hook', plugin: null, to: 'none' }] })
+    const { deps, calls } = setup({ rules: [{ source: 'hook', plugin: 'commerce', to: 'other', sampleRate: 100, dropMessage: false, dropStack: false, dropRequestId: false }, { source: 'hook', plugin: null, to: 'none', sampleRate: 100, dropMessage: false, dropStack: false, dropRequestId: false }] })
     expect(await forwardWith(error, deps)).toBe('sent')
     expect(calls[0]!.url).toBe('https://other.example.net/api/9/envelope/')
     expect((calls[0]!.init.headers as Record<string, string>)['x-sentry-auth']).toContain('sentry_key=0123456789abcdef')
@@ -135,18 +135,74 @@ describe('forwarding an error', () => {
   it('declines when no DSN is set for where the error goes', async () => {
     const none = setup({ dsn: '' })
     expect(await forwardWith(error, none.deps)).toBe('declined')
-    const noOther = setup({ otherDsn: '  ', rules: [{ source: 'any', plugin: null, to: 'other' }] })
+    const noOther = setup({ otherDsn: '  ', rules: [{ source: 'any', plugin: null, to: 'other', sampleRate: 100, dropMessage: false, dropStack: false, dropRequestId: false }] })
     expect(await forwardWith(error, noOther.deps)).toBe('declined')
     expect(none.calls.length + noOther.calls.length).toBe(0)
   })
 
-  it('declines a browser\'s error unless site errors are on', async () => {
+  it('keeps a browser\'s error in the instance by default; forwards it, or leaves it to core, when the admin says so (plan ER3)', async () => {
     const browser: ReportedError = { ...error, source: 'site', plugin: null, reported: 'browser' }
-    const off = setup()
-    expect(await forwardWith(browser, off.deps)).toBe('declined')
-    expect(off.calls).toHaveLength(0)
-    const on = setup({ siteErrors: true })
+    const kept = setup()
+    // Kept: core's port sends nothing either.
+    expect(await forwardWith(browser, kept.deps)).toBe('kept')
+    expect(await forwardWith(browser, setup({ siteErrors: 'port' }).deps)).toBe('declined')
+    // A value stored before the switch had three ways (or none at all) keeps them too.
+    expect(await forwardWith(browser, setup({ siteErrors: true as never }).deps)).toBe('kept')
+    expect(await forwardWith(browser, setup({ siteErrors: null as never }).deps)).toBe('kept')
+    expect(kept.calls).toHaveLength(0)
+    const on = setup({ siteErrors: 'forward' })
     expect(await forwardWith(browser, on.deps)).toBe('sent')
+    // SHADE's own errors are not affected.
+    expect(await forwardWith(error, setup().deps)).toBe('sent')
+  })
+
+  it('sends the share of a rule\'s errors its sample rate says, and keeps the rest in the instance (plan ER3)', async () => {
+    const rules = [{ source: 'hook' as const, plugin: null, to: 'default' as const, sampleRate: 25, dropMessage: false, dropStack: false, dropRequestId: false }]
+    const answers: string[] = []
+    for (const random of [0, 0.24, 0.25, 0.99]) {
+      const { deps } = setup({ rules })
+      answers.push(await forwardWith(error, { ...deps, random: () => random }))
+    }
+    expect(answers).toEqual(['sent', 'sent', 'kept', 'kept'])
+    const none = setup({ rules: [{ ...rules[0]!, sampleRate: 0 }] })
+    expect(await forwardWith(error, { ...none.deps, random: () => 0 })).toBe('kept')
+    expect(none.calls).toHaveLength(0)
+    // An error no rule matches goes, all of it.
+    expect(await forwardWith({ ...error, source: 'api', plugin: null }, { ...setup({ rules }).deps, random: () => 0.99 })).toBe('sent')
+  })
+
+  it('hides long numbers, ids and the admin\'s words before the error leaves, and drops what a rule says (plan ER3)', async () => {
+    const leaky: ReportedError = {
+      ...error,
+      message: 'Order 2026111734 for Bakkerij Voorbeeld failed: call +31 6 12345678, IBAN NL91ABNA0417164300, id 0b5c2d8e-1f3a-4b6c-9d7e-2a1b3c4d5e6f',
+      stack: 'TypeError: Order 2026111734 for Bakkerij Voorbeeld failed\n    at save (file:///app/a.ts:123456:5)'
+    }
+    const strict = setup({ hiddenWords: [{ word: 'bakkerij voorbeeld' }, { word: 'ab' }] })
+    await forwardWith(leaky, strict.deps)
+    const event = JSON.parse(String(strict.calls[0]!.init.body).split('\n')[2]!) as { exception: { values: { value: string, stacktrace: { frames: { lineno: number }[] } }[] }, extra?: unknown }
+    const value = event.exception.values[0]!.value
+    expect(value).toBe('Order [number] for [hidden] failed: call [number], IBAN [iban], id [id]')
+    // The frames keep their lines and columns, which the error server needs.
+    expect(event.exception.values[0]!.stacktrace.frames[0]!.lineno).toBe(123456)
+    for (const secret of ['2026111734', 'Bakkerij', '12345678', 'NL91', '0b5c2d8e']) expect(String(strict.calls[0]!.init.body)).not.toContain(secret)
+    // Words under 3 characters are not hidden (they would hide too much).
+    expect(value).toContain('failed')
+
+    const off = setup({ hideNumbers: false })
+    await forwardWith(leaky, off.deps)
+    expect(String(off.calls[0]!.init.body)).toContain('2026111734')
+
+    const rules = [{ source: 'any' as const, plugin: null, to: 'default' as const, sampleRate: 100, dropMessage: true, dropStack: false, dropRequestId: true }]
+    const dropped = setup({ rules })
+    await forwardWith(leaky, dropped.deps)
+    const body = String(dropped.calls[0]!.init.body)
+    expect(body).toContain('"value":"[dropped]"')
+    expect(body).not.toContain('Order')
+    expect(body).not.toContain('req-1')
+    expect(body).toContain('"lineno":123456')
+    const noStack = setup({ rules: [{ ...rules[0]!, dropMessage: false, dropRequestId: false, dropStack: true }] })
+    await forwardWith(error, noStack.deps)
+    expect(String(noStack.calls[0]!.init.body)).not.toContain('stacktrace')
   })
 
   it('throws on a status that is not 2xx, so core sends the error itself', async () => {

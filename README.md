@@ -13,8 +13,11 @@ It answers:
   does not add to the load), or it repeats an error group this process sent less than a minute ago (each group's
   repeats go at most once a minute; new and reopened errors always go, and the error log counts every one). Core
   sends nothing itself.
-- `'declined'`: a rule says "don't forward", no DSN is set for where the rules send it, or it is a browser's error and
-  the plugin's switch is off. Core's own port then sends it to `SHADE_ERROR_REPORTING_DSN` if that is set. This is the
+- `'kept'` (plan ER3, decision 0019 point 11.5 as amended on 17 November 2026): the admin's settings keep it in the
+  instance: a browser's error while **Errors that browsers wrote** is *keep* (the default), or an error the matching
+  rule's sample rate leaves out. Core sends nothing either; the error log has it.
+- `'declined'`: a rule says "don't forward", no DSN is set for where the rules send it, or it is a browser's error left
+  to core (*port*). Core's own port then sends it to `SHADE_ERROR_REPORTING_DSN` if that is set. This is the
   decided rule: the environment's DSN catches what the plugin does not send.
 - a throw (any other status, a bad DSN, a refused address, a timeout): core sends it itself and logs a warning.
 
@@ -59,10 +62,11 @@ Firefox's and Safari's `name@address:line:column`), which is how the server find
 | --- | --- |
 | Default server: address, DSN | Where errors go unless a rule says otherwise. The DSN (`https://KEY@HOST/PROJECT`) is a secret and must be on the address' host. |
 | Environment name | Optional; sent as the event's `environment`. |
-| Forward errors that browsers wrote | Default off. |
+| Errors that browsers wrote (`siteErrors`) | `keep` (default: `'kept'`, nothing leaves), `forward` (by the rules) or `port` (`'declined'`, to core's port). A value stored before ER3 counts as `keep`. |
 | Other server: address, DSN | A second destination for rules. |
-| Rules | Up to 20, in order. Each: `source` (`any`, `api`, `hook`, `job`, `sandbox`, `site`, `plugin`), optional `plugin` (a name), and `to` (`default`, `other`, `none`). The first match wins; no match goes to the default. |
+| Rules | Up to 20, in order. Each: `source` (`any`, `api`, `hook`, `job`, `sandbox`, `site`, `plugin`), optional `plugin` (a name), and `to` (`default`, `other`, `none`); then `sampleRate` (0–100 %, default 100: the rest are `'kept'`) and `dropMessage`, `dropStack`, `dropRequestId`. The first match wins; no match goes to the default, all of it. |
 | Site builds: auth token, organisation, project | Where the site's builds are marked (above). The token (`project:releases`) is a secret. |
+| Privacy: hide long numbers and ids, words to hide | On by default: numbers of six digits or more (with spaces, dots or dashes), IBANs and UUIDs become `[number]`, `[iban]`, `[id]`; up to 20 words (3 characters or more, any case) become `[hidden]`. In the message and the stack's text, never its frames (`server/scrub.ts`). |
 
 Why an address next to each DSN: the plugin's `network` capability is `{ hosts: [], fromSettings: ['server', 'otherServer'] }`
 (beside `http`, for the build route). SHADE allows the origin of a named setting's current value (https, public addresses only) and refuses an address with a
@@ -72,7 +76,9 @@ key in it, so the DSN cannot be that setting. Nothing else can be called.
 
 One Sentry envelope with one `event` item, built here (no Sentry package), in the format of core's own sender: the
 `ReportedError` fields (name, message, stack, source, plugin, request id, the site build's release or SHADE's
-version) and the environment name. No user, request, server name or breadcrumbs.
+version) and the environment name. No user, request, server name or breadcrumbs. Before it is built, the plugin hides
+the **Privacy** settings' patterns on top of core's scrubbing and leaves out what the matching rule drops (a dropped
+message drops the stack's text too, keeping its frames).
 
 ## Privacy
 
@@ -84,6 +90,6 @@ EU, and the client must know of it (decision 0018).
 `plugin.ts` (manifest), `shared/rules.ts` (rules), `shared/settings.ts` (the form), `server/forward.ts` (DSN, envelope,
 the send, the once-a-minute repeats, the health check), `shared/builds.ts` (the build route's input), `server/builds.ts`
 (the release marker), `shared/source-maps.ts` and `server/source-maps.ts` (the source maps), `server/zip.ts` (the
-bundle's archive). Tests are in `test/`, mirroring those paths. `pnpm typecheck`, `pnpm test`;
+bundle's archive), `server/scrub.ts` (the extra scrubbing and dropped fields). Tests are in `test/`, mirroring those paths. `pnpm typecheck`, `pnpm test`;
 `pnpm test:e2e` runs `e2e/error-forwarding.spec.ts` against SHADE's test instance with this plugin installed as a package
 (its settings form: a destination kept with its DSN and release token encrypted and never shown again, a rule kept).
