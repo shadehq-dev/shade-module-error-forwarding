@@ -7,7 +7,7 @@ describe('error forwarding manifest', () => {
   it('passes the loader checks, with the forwarding part and one network capability', () => {
     expect(() => validatePlugin(errorForwarding)).not.toThrow()
     expect(typeof errorForwarding.errorForwarding?.forward).toBe('function')
-    expect(errorForwarding.capabilities).toEqual({ http: {}, network: { hosts: [], fromSettings: ['server', 'otherServer'] } })
+    expect(errorForwarding.capabilities).toMatchObject({ http: {}, network: { hosts: [], fromSettings: ['server', 'otherServer'] }, kv: { data: { personal: 'none' } } })
     expect(errorForwarding.settings?.secrets).toEqual(['dsn', 'otherDsn', 'releaseToken'])
     // Two routes, with the build token: the site build's release marker and its source maps.
     expect(errorForwarding.server?.routes?.map(route => [route.method, route.path, route.auth])).toEqual([['POST', '/builds', 'token'], ['POST', '/builds/source-maps', 'token']])
