@@ -20,9 +20,10 @@ export default definePlugin({
   shade: '^0.1.0',
   description: 'Sends the errors SHADE stores to a GlitchTip or Sentry you choose, with rules for which go where.',
   // What it may do (SHADE decision 0008): call the servers whose addresses are in its settings, and take the site
-  // build's release marker on its token route. Nothing else; the servers are the client's to choose, so no host is
+  // build's release marker on its token route. Its kv holds only the count of sends SHADE refused over its limit of
+  // calls (decision 0008 point 3). Nothing else; the servers are the client's to choose, so no host is
   // fixed here.
-  capabilities: { http: {}, network: { hosts: [], fromSettings: [...HOST_SETTINGS] } },
+  capabilities: { http: {}, network: { hosts: [], fromSettings: [...HOST_SETTINGS] }, kv: { data: { purpose: 'How many errors were not sent because SHADE limits its calls to the error server, and when the last one was', personal: 'none' } } },
 
   settings: { fields: SETTINGS_FIELDS, secrets: [...SECRET_SETTINGS] },
 

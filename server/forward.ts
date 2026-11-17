@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { getPluginSettings, pluginFetch, type ErrorForwardAnswer, type ReportedError } from '@shadestack/plugin-sdk/server'
+import { getPluginSettings, OutboundFailure, pluginFetch, pluginKv, type ErrorForwardAnswer, type ReportedError } from '@shadestack/plugin-sdk/server'
 import type { PluginHealthCheck, ServiceContext } from '@shadestack/plugin-sdk/server'
 import { parseRules, ruleFor } from '../shared/rules.ts'
 import type { ErrorForwardingSettingValues } from '../shared/settings.ts'
@@ -130,12 +130,18 @@ export function sentryEnvelope(event: Record<string, unknown>, sentAt: Date): st
   ].join('\n') + '\n'
 }
 
+/** The plugin's kv keys for sends refused over the limit: the count in all, and when the last one was. */
+export const THROTTLED_COUNT_KEY = 'throttled-sends'
+export const THROTTLED_LAST_KEY = 'last-throttled-send'
+
 /** The outgoing call: `pluginFetch` in the plugin, a fake in tests. */
 export type Fetcher = (url: string, init: RequestInit) => Promise<Response>
 
 export interface ForwardDeps {
   settings: Pick<ErrorForwardingSettingValues, 'server' | 'dsn' | 'environment' | 'siteErrors' | 'otherServer' | 'otherDsn' | 'rules' | 'hideNumbers' | 'hiddenWords'>
   fetch: Fetcher
+  /** Called when SHADE refused the send because the plugin is over its limit of calls to the error server (decision 0008 point 3); `retryAt` is when the minute ends. */
+  onThrottled?: (retryAt: number | null) => Promise<void> | void
   /** The event's time (tests). */
   now?: () => Date
   /** When the request must have ended (epoch ms): core's limit counts from when it asked, so this does too. */
@@ -224,21 +230,45 @@ export async function forwardWith(error: ReportedError, deps: ForwardDeps): Prom
   const now = (deps.now ?? (() => new Date()))()
   // Hidden and dropped as the settings and the rule say (plan ER3), on top of core's scrubbing.
   const event = sentryEvent(outgoingError(error, rule, extraScrubOf(settings)), { eventId: randomUUID().replaceAll('-', ''), environment: settings.environment?.trim() || null, now })
-  const response = await deps.fetch(dsn.envelopeUrl, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/x-sentry-envelope',
-      'x-sentry-auth': `Sentry sentry_version=7, sentry_key=${dsn.key}, sentry_client=${CLIENT}`
-    },
-    body: sentryEnvelope(event, now),
-    // Never follow a redirect to somewhere the client did not name.
-    redirect: 'manual',
-    signal: AbortSignal.timeout(left)
-  })
+  let response: Response
+  try {
+    response = await deps.fetch(dsn.envelopeUrl, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/x-sentry-envelope',
+        'x-sentry-auth': `Sentry sentry_version=7, sentry_key=${dsn.key}, sentry_client=${CLIENT}`
+      },
+      body: sentryEnvelope(event, now),
+      // Never follow a redirect to somewhere the client did not name.
+      redirect: 'manual',
+      signal: AbortSignal.timeout(left)
+    })
+  } catch (caught) {
+    // Over SHADE's limit of calls to this host: nothing was sent. Recorded, and kept in the instance's error log; core's
+    // port does not send it either, or the limit would be bypassed (a flood of errors must not become a flood of calls).
+    if (!(caught instanceof OutboundFailure) || caught.reason !== 'throttled') throw caught
+    await deps.onThrottled?.(caught.retryAt)
+    return 'kept'
+  }
   // 429: the server is overloaded. Answered as sent, so core's port does not send it again and add to the load.
   if (response.status !== 429 && (response.status < 200 || response.status >= 300)) throw new Error(`the error server answered ${response.status}`)
   markSent(error, deps.sent ?? sentLog, (deps.clock ?? Date.now)())
   return 'sent'
+}
+
+/**
+ * A send SHADE refused over the plugin's limit (decision 0008 point 3), recorded in the plugin's kv: how many in all and
+ * the last one's time, and in the log. Never throws: recording must not turn a kept error into a failed one.
+ */
+export async function recordThrottled(ctx: ServiceContext, retryAt: number | null): Promise<void> {
+  try {
+    const kv = pluginKv(ctx)
+    await kv.increment(THROTTLED_COUNT_KEY)
+    await kv.set(THROTTLED_LAST_KEY, { at: new Date().toISOString(), retryAt: retryAt === null ? null : new Date(retryAt).toISOString() })
+    ctx.log.warn('an error was not forwarded: the plugin is over its limit of calls to the error server', { retryAt })
+  } catch {
+    // Kept in the instance's error log all the same.
+  }
 }
 
 /** `errorForwarding.forward`: the settings as the admin set them, and `pluginFetch` under the `network` capability. */
@@ -249,7 +279,7 @@ export async function forward(ctx: ServiceContext, error: ReportedError): Promis
   // port does not send it either).
   if (repeatSentLately(error, sentLog, Date.now())) return 'sent'
   const settings = await getPluginSettings<ErrorForwardingSettingValues>(ctx, PLUGIN_NAME)
-  return forwardWith(error, { settings, fetch: (url, init) => pluginFetch(ctx, url, init), deadline })
+  return forwardWith(error, { settings, fetch: (url, init) => pluginFetch(ctx, url, init), deadline, onThrottled: retryAt => recordThrottled(ctx, retryAt) })
 }
 
 /** The manifest's `health`: the settings checked as `healthOf` does. */
