@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url'
-import { TEST_DATABASE_URL, testInstance, type TestInstance } from '@shadestack/plugin-sdk/testing'
+import { testInstance, type TestInstance } from '@shadestack/plugin-sdk/testing'
 import { SYSTEM_ACTOR_ID, type ReportedError } from '@shadestack/plugin-sdk/server'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import errorForwarding from '../../plugin.ts'
@@ -11,7 +11,7 @@ const pluginsDir = fileURLToPath(new URL('../../..', import.meta.url))
 
 // The manifest part loads in SHADE's plugin loader, and `forward` reads its settings through the instance. The send
 // itself is covered with a fake fetch (forward.test.ts) and core's `pluginFetch` rules by core's network tests.
-describe.skipIf(!TEST_DATABASE_URL)('error forwarding in an instance', () => {
+describe('error forwarding in an instance', () => {
   let test: TestInstance
   beforeAll(async () => {
     test = await testInstance([errorForwarding], { pluginsDir, settings: { 'error-forwarding': { server: 'https://errors.example.test', siteErrors: 'keep' } } })
