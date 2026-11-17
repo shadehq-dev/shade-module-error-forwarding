@@ -2,6 +2,16 @@ import type { FieldDescriptor, InferSettings } from '@shadestack/plugin-sdk/shar
 import { MAX_RULES, RULE_SOURCES, RULE_TARGETS } from './rules.ts'
 
 /**
+ * What becomes of the errors browsers wrote (plan ER3): kept in the instance (the default: neither this plugin nor
+ * SHADE's own reporting sends them), forwarded by the rules, or left to SHADE's own reporting.
+ */
+export const SITE_ERROR_MODES = ['keep', 'forward', 'port'] as const
+export type SiteErrorMode = (typeof SITE_ERROR_MODES)[number]
+
+/** At most this many words to hide. */
+export const MAX_HIDDEN_WORDS = 20
+
+/**
  * The plugin's settings (the Plugins page's form), in one constant: the manifest shows them, and the server reads them
  * typed (`ErrorForwardingSettingValues`) through SHADE's `getPluginSettings`.
  *
@@ -15,7 +25,7 @@ export const SETTINGS_FIELDS = [
   { kind: 'url', name: 'server', section: 'errorForwarding.settings.sections.default', label: 'errorForwarding.settings.server', help: 'errorForwarding.settings.serverHelp' },
   { kind: 'text', name: 'dsn', section: 'errorForwarding.settings.sections.default', label: 'errorForwarding.settings.dsn', help: 'errorForwarding.settings.dsnHelp', maxLength: 500 },
   { kind: 'text', name: 'environment', section: 'errorForwarding.settings.sections.default', label: 'errorForwarding.settings.environment', help: 'errorForwarding.settings.environmentHelp', maxLength: 64 },
-  { kind: 'toggle', name: 'siteErrors', section: 'errorForwarding.settings.sections.default', label: 'errorForwarding.settings.siteErrors', help: 'errorForwarding.settings.siteErrorsHelp', defaultValue: false },
+  { kind: 'select', name: 'siteErrors', section: 'errorForwarding.settings.sections.default', label: 'errorForwarding.settings.siteErrors', help: 'errorForwarding.settings.siteErrorsHelp', required: true, defaultValue: 'keep', options: SITE_ERROR_MODES.map(value => ({ label: `errorForwarding.settings.siteErrorModes.${value}`, value })) },
   { kind: 'url', name: 'otherServer', section: 'errorForwarding.settings.sections.other', label: 'errorForwarding.settings.server', help: 'errorForwarding.settings.otherServerHelp' },
   { kind: 'text', name: 'otherDsn', section: 'errorForwarding.settings.sections.other', label: 'errorForwarding.settings.dsn', help: 'errorForwarding.settings.otherDsnHelp', maxLength: 500 },
   {
@@ -30,7 +40,25 @@ export const SETTINGS_FIELDS = [
     fields: [
       { kind: 'select', name: 'source', label: 'errorForwarding.settings.ruleSource', required: true, defaultValue: 'any', options: RULE_SOURCES.map(value => ({ label: `errorForwarding.settings.sources.${value}`, value })) },
       { kind: 'text', name: 'plugin', label: 'errorForwarding.settings.rulePlugin', help: 'errorForwarding.settings.rulePluginHelp', maxLength: 63 },
-      { kind: 'select', name: 'to', label: 'errorForwarding.settings.ruleTo', required: true, defaultValue: 'default', options: RULE_TARGETS.map(value => ({ label: `errorForwarding.settings.targets.${value}`, value })) }
+      { kind: 'select', name: 'to', label: 'errorForwarding.settings.ruleTo', required: true, defaultValue: 'default', options: RULE_TARGETS.map(value => ({ label: `errorForwarding.settings.targets.${value}`, value })) },
+      { kind: 'number', name: 'sampleRate', label: 'errorForwarding.settings.sampleRate', help: 'errorForwarding.settings.sampleRateHelp', min: 0, max: 100, step: 1, defaultValue: 100 },
+      { kind: 'toggle', name: 'dropMessage', label: 'errorForwarding.settings.dropMessage', help: 'errorForwarding.settings.dropMessageHelp', defaultValue: false },
+      { kind: 'toggle', name: 'dropStack', label: 'errorForwarding.settings.dropStack', defaultValue: false },
+      { kind: 'toggle', name: 'dropRequestId', label: 'errorForwarding.settings.dropRequestId', defaultValue: false }
+    ]
+  },
+  { kind: 'toggle', name: 'hideNumbers', section: 'errorForwarding.settings.sections.privacy', label: 'errorForwarding.settings.hideNumbers', help: 'errorForwarding.settings.hideNumbersHelp', defaultValue: true },
+  {
+    kind: 'repeater',
+    name: 'hiddenWords',
+    section: 'errorForwarding.settings.sections.privacy',
+    label: 'errorForwarding.settings.hiddenWords',
+    help: 'errorForwarding.settings.hiddenWordsHelp',
+    max: MAX_HIDDEN_WORDS,
+    itemLabel: 'word',
+    addLabel: 'errorForwarding.settings.addHiddenWord',
+    fields: [
+      { kind: 'text', name: 'word', label: 'errorForwarding.settings.hiddenWord', required: true, maxLength: 100 }
     ]
   },
   { kind: 'text', name: 'releaseToken', section: 'errorForwarding.settings.sections.builds', label: 'errorForwarding.settings.releaseToken', help: 'errorForwarding.settings.releaseTokenHelp', maxLength: 200 },

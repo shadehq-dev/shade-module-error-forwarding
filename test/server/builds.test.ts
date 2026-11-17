@@ -11,7 +11,7 @@ function setup(settings: Partial<BuildMarkerSettings> = {}, statuses: number[] =
   const answers = [...statuses]
   const deps = {
     settings: {
-      server: 'https://errors.example.org', dsn: DSN, environment: '', siteErrors: true, otherServer: 'https://other.example.net', otherDsn: OTHER,
+      server: 'https://errors.example.org', dsn: DSN, environment: '', siteErrors: 'forward' as const, otherServer: 'https://other.example.net', otherDsn: OTHER,
       rules: [], releaseToken: 'sntrys_token', organisation: 'shade', project: 'site', ...settings
     },
     fetch: async (url: string, init: RequestInit) => {
@@ -39,20 +39,20 @@ describe('the release marker of a site build (plan ER1)', () => {
   })
 
   it('follows the rules for site errors: the other server, or nowhere', async () => {
-    const other = setup({ rules: [{ source: 'site', plugin: null, to: 'other' }] })
+    const other = setup({ rules: [{ source: 'site', plugin: null, to: 'other', sampleRate: 100, dropMessage: false, dropStack: false, dropRequestId: false }] })
     await markBuildWith(marker, other.deps)
     expect(other.calls[0]!.url).toBe('https://other.example.net/api/0/organizations/shade/releases/')
     // A rule for another source does not apply.
-    const api = setup({ rules: [{ source: 'api', plugin: null, to: 'none' }] })
+    const api = setup({ rules: [{ source: 'api', plugin: null, to: 'none', sampleRate: 100, dropMessage: false, dropStack: false, dropRequestId: false }] })
     expect(await markBuildWith(marker, api.deps)).toMatchObject({ marked: true })
-    const none = setup({ rules: [{ source: 'site', plugin: null, to: 'none' }] })
+    const none = setup({ rules: [{ source: 'site', plugin: null, to: 'none', sampleRate: 100, dropMessage: false, dropStack: false, dropRequestId: false }] })
     expect(await markBuildWith(marker, none.deps)).toEqual({ marked: false, skipped: 'not-forwarded' })
     expect(none.calls).toEqual([])
   })
 
   it('sends nothing while site errors are off, or without a DSN, token, organisation or project', async () => {
     const cases: [Partial<BuildMarkerSettings>, string][] = [
-      [{ siteErrors: false }, 'site-errors-off'],
+      [{ siteErrors: 'keep' }, 'site-errors-off'],
       [{ dsn: '' }, 'no-dsn'],
       [{ releaseToken: '' }, 'no-release-settings'],
       [{ organisation: '' }, 'no-release-settings'],

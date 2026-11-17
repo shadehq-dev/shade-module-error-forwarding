@@ -16,12 +16,23 @@ export type RuleTarget = (typeof RULE_TARGETS)[number]
 /** A plugin's name as SHADE writes it. */
 export const PLUGIN_NAME = /^[a-z][a-z0-9-]{0,62}$/
 
-/** One rule: both matches must hold when both are given; a rule with neither matches every error. */
+/** A form's empty value (null) as left out, so the default holds. */
+const orDefault = <T extends z.ZodType>(schema: T) => z.preprocess(value => value ?? undefined, schema)
+
+/**
+ * One rule: both matches must hold when both are given; a rule with neither matches every error. What it sends (plan
+ * ER3): a share of the matching errors (`sampleRate`, a percentage, all by default; the rest stay in the instance), and
+ * without the fields it drops (the message, the stack, the request id).
+ */
 export const Rule = z.object({
   source: z.enum(RULE_SOURCES).default('any'),
   // The form sends an empty text for "no plugin".
   plugin: z.preprocess(value => (typeof value === 'string' && !value.trim() ? null : value), z.string().trim().regex(PLUGIN_NAME, 'A plugin name is lowercase letters, digits and hyphens').nullish().transform(value => value ?? null)),
-  to: z.enum(RULE_TARGETS)
+  to: z.enum(RULE_TARGETS),
+  sampleRate: orDefault(z.number().int().min(0).max(100).default(100)),
+  dropMessage: orDefault(z.boolean().default(false)),
+  dropStack: orDefault(z.boolean().default(false)),
+  dropRequestId: orDefault(z.boolean().default(false))
 })
 export type Rule = z.infer<typeof Rule>
 
@@ -52,7 +63,12 @@ export function ruleMatches(rule: Rule, error: Routable): boolean {
   return true
 }
 
+/** The first rule that matches the error, or null: then it goes to the default destination, all of it. */
+export function ruleFor(rules: readonly Rule[], error: Routable): Rule | null {
+  return rules.find(rule => ruleMatches(rule, error)) ?? null
+}
+
 /** Where the first matching rule sends the error; `default` when none matches. */
 export function routeOf(rules: readonly Rule[], error: Routable): RuleTarget {
-  return rules.find(rule => ruleMatches(rule, error))?.to ?? 'default'
+  return ruleFor(rules, error)?.to ?? 'default'
 }

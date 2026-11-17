@@ -9,7 +9,8 @@
         "default": "Standaardserver",
         "other": "Andere server",
         "rules": "Regels",
-        "builds": "Builds van de site"
+        "builds": "Builds van de site",
+        "privacy": "Privacy"
       },
       "server": "Serveradres",
       "serverHelp": "Het adres van je GlitchTip of Sentry, zoals https://errors.example.org. Het moet dezelfde host zijn als die van de DSN. Alleen dit adres wordt aangeroepen. Laat leeg om niets door te sturen.",
@@ -25,8 +26,8 @@
       "projectHelp": "De slug van het project waar fouten van de site heen gaan, zoals site.",
       "environment": "Omgevingsnaam",
       "environmentHelp": "Optioneel, zoals production. Wordt bij elke fout getoond.",
-      "siteErrors": "Fouten uit browsers doorsturen",
-      "siteErrorsHelp": "Fouten van bezoekers van de site en van de beheerschermen van plugins. Ze gaan alleen naar deze plugin als SHADE_ERROR_REPORTING_SITE ook true is. Uit: ze blijven aan SHADE's eigen foutrapportage.",
+      "siteErrors": "Fouten die browsers schreven",
+      "siteErrorsHelp": "Fouten van bezoekers van de site en van beheerschermen van plugins. Hier houden: ze blijven in deze omgeving, en ook SHADE's eigen foutmelding stuurt ze niet. Ze komen alleen bij deze plugin als SHADE_ERROR_REPORTING_SITE true is.",
       "rules": "Regels",
       "rulesHelp": "De eerste regel die past, beslist. Een fout waar geen regel bij past, gaat naar de standaardserver. \"Niet doorsturen\" laat de fout aan SHADE's eigen foutrapportage, die hem verstuurt als SHADE_ERROR_REPORTING_DSN is ingesteld.",
       "addRule": "Regel toevoegen",
@@ -47,7 +48,24 @@
         "default": "Naar de standaardserver",
         "other": "Naar de andere server",
         "none": "Niet doorsturen"
-      }
+      },
+      "siteErrorModes": {
+        "keep": "Hier houden",
+        "forward": "Doorsturen volgens de regels",
+        "port": "Overlaten aan SHADE's eigen foutmelding"
+      },
+      "sampleRate": "Deel dat wordt verstuurd (%)",
+      "sampleRateHelp": "Van de fouten die deze regel treft, wordt dit deel verstuurd. De rest blijft in deze omgeving.",
+      "dropMessage": "Melding weglaten",
+      "dropMessageHelp": "Alleen de naam van de fout en waar hij gebeurde gaan mee.",
+      "dropStack": "Stack weglaten",
+      "dropRequestId": "Request-id weglaten",
+      "hideNumbers": "Lange nummers en id's verbergen",
+      "hideNumbersHelp": "Voordat een fout vertrekt, worden nummers van zes cijfers of meer (telefoon-, klant- en burgerservicenummers), IBAN's en id's vervangen. SHADE haalt e-mail- en IP-adressen, querystrings en tokens er al uit.",
+      "hiddenWords": "Woorden om te verbergen",
+      "hiddenWordsHelp": "Teksten die nooit met een fout meegaan, in welke hoofdletters ook, zoals een klantnaam. Minstens 3 tekens.",
+      "addHiddenWord": "Woord toevoegen",
+      "hiddenWord": "Woord of tekst"
     }
   }
 }

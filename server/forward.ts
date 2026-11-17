@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { getPluginSettings, pluginFetch, type ErrorForwardAnswer, type ReportedError } from '@shadestack/plugin-sdk/server'
 import type { PluginHealthCheck, ServiceContext } from '@shadestack/plugin-sdk/server'
-import { parseRules, routeOf } from '../shared/rules.ts'
+import { parseRules, ruleFor } from '../shared/rules.ts'
 import type { ErrorForwardingSettingValues } from '../shared/settings.ts'
+import { outgoingError, type ExtraScrub } from './scrub.ts'
 
 /*
  * Sends one stored error to a Sentry-compatible server (decision 0019 point 11.5): one envelope with one `event` item,
@@ -133,7 +134,7 @@ export function sentryEnvelope(event: Record<string, unknown>, sentAt: Date): st
 export type Fetcher = (url: string, init: RequestInit) => Promise<Response>
 
 export interface ForwardDeps {
-  settings: Pick<ErrorForwardingSettingValues, 'server' | 'dsn' | 'environment' | 'siteErrors' | 'otherServer' | 'otherDsn' | 'rules'>
+  settings: Pick<ErrorForwardingSettingValues, 'server' | 'dsn' | 'environment' | 'siteErrors' | 'otherServer' | 'otherDsn' | 'rules' | 'hideNumbers' | 'hiddenWords'>
   fetch: Fetcher
   /** The event's time (tests). */
   now?: () => Date
@@ -143,6 +144,17 @@ export interface ForwardDeps {
   sent?: Map<string, number>
   /** The clock for `sent` (tests). */
   clock?: () => number
+  /** A number from 0 up to 1, for a rule's sample rate (tests). */
+  random?: () => number
+}
+
+/** The extra scrubbing the settings ask for: long numbers and ids unless switched off, and the admin's words. */
+export function extraScrubOf(settings: Pick<ForwardDeps['settings'], 'hideNumbers' | 'hiddenWords'>): ExtraScrub {
+  const words = Array.isArray(settings.hiddenWords) ? settings.hiddenWords : []
+  return {
+    numbers: settings.hideNumbers !== false,
+    words: words.map(item => (typeof item?.word === 'string' ? item.word.trim() : '')).filter(word => word.length >= 3)
+  }
 }
 
 /** When each error group was last sent from this process. */
@@ -184,15 +196,18 @@ export function healthOf(settings: ForwardDeps['settings']): { ok: boolean, note
 }
 
 /**
- * The plugin's decision and send. `'declined'`: the rules say not to forward, a browser's error while site errors are
- * off, or no DSN for where the rules send it; core's own port then sends it if it has a DSN. `'sent'`: the server took
- * it (2xx), or is overloaded (429: not sent again). Any other answer, a bad DSN or no time left throws, and core sends
- * the error itself.
+ * The plugin's decision and send. `'kept'`: a browser's error the admin keeps in the instance (the default), or one
+ * the rule's sample rate leaves out; core's port sends nothing either. `'declined'`: the rules say not to forward, a
+ * browser's error left to core, or no DSN for where the rules send it; core's own port then sends it if it has a DSN.
+ * `'sent'`: the server took it (2xx), or is overloaded (429: not sent again), with the extra patterns hidden and what
+ * the rule drops left out. Any other answer, a bad DSN or no time left throws, and core sends the error itself.
  */
 export async function forwardWith(error: ReportedError, deps: ForwardDeps): Promise<ErrorForwardAnswer> {
   const { settings } = deps
-  if (error.reported === 'browser' && !settings.siteErrors) return 'declined'
-  const target = routeOf(parseRules(settings.rules), error)
+  // A browser's error: kept in the instance unless the admin chose otherwise (plan ER3: strict by default).
+  if (error.reported === 'browser' && settings.siteErrors !== 'forward') return settings.siteErrors === 'port' ? 'declined' : 'kept'
+  const rule = ruleFor(parseRules(settings.rules), error)
+  const target = rule?.to ?? 'default'
   if (target === 'none') return 'declined'
   const [server, dsnText] = target === 'other' ? [settings.otherServer, settings.otherDsn] : [settings.server, settings.dsn]
   if (!dsnText?.trim()) return 'declined'
@@ -200,12 +215,15 @@ export async function forwardWith(error: ReportedError, deps: ForwardDeps): Prom
   const trouble = destinationTrouble(target, server, dsnText)
   if (trouble) throw new Error(trouble)
   const dsn = parseDsn(dsnText)!
+  // The rule's share: the rest stays in the instance, so core's port does not send it either.
+  if (rule && rule.sampleRate < 100 && (deps.random ?? Math.random)() * 100 >= rule.sampleRate) return 'kept'
   const deadline = deps.deadline ?? Date.now() + REQUEST_TIMEOUT_MS
   const left = deadline - Date.now()
   // Core has given up already (or is about to) and sends the error itself: sending it too would send it twice.
   if (left <= 0) throw new Error('no time left to send the error')
   const now = (deps.now ?? (() => new Date()))()
-  const event = sentryEvent(error, { eventId: randomUUID().replaceAll('-', ''), environment: settings.environment?.trim() || null, now })
+  // Hidden and dropped as the settings and the rule say (plan ER3), on top of core's scrubbing.
+  const event = sentryEvent(outgoingError(error, rule, extraScrubOf(settings)), { eventId: randomUUID().replaceAll('-', ''), environment: settings.environment?.trim() || null, now })
   const response = await deps.fetch(dsn.envelopeUrl, {
     method: 'POST',
     headers: {

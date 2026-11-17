@@ -42,4 +42,12 @@ describe('routing rules', () => {
     expect(parseRules([{ to: 'bad' }])).toEqual([])
     expect(parseRules(null)).toEqual([])
   })
+
+  it('sends all of a rule’s errors, whole, unless it says otherwise; the form’s empty values count as unset (plan ER3)', () => {
+    const whole = { source: 'api', plugin: null, to: 'default', sampleRate: 100, dropMessage: false, dropStack: false, dropRequestId: false }
+    expect(parseRules([{ source: 'api', to: 'default' }])).toEqual([whole])
+    expect(parseRules([{ source: 'api', plugin: '', to: 'default', sampleRate: null, dropMessage: null, dropStack: null, dropRequestId: null }])).toEqual([whole])
+    expect(parseRules([{ ...whole, sampleRate: 10, dropStack: true }])).toEqual([{ ...whole, sampleRate: 10, dropStack: true }])
+    for (const sampleRate of [-1, 101, 2.5]) expect(Rule.safeParse({ ...whole, sampleRate }).success, String(sampleRate)).toBe(false)
+  })
 })

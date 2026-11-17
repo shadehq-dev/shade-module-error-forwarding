@@ -14,7 +14,7 @@ const pluginsDir = fileURLToPath(new URL('../../..', import.meta.url))
 describe.skipIf(!TEST_DATABASE_URL)('error forwarding in an instance', () => {
   let test: TestInstance
   beforeAll(async () => {
-    test = await testInstance([errorForwarding], { pluginsDir, settings: { 'error-forwarding': { server: 'https://errors.example.test', siteErrors: false } } })
+    test = await testInstance([errorForwarding], { pluginsDir, settings: { 'error-forwarding': { server: 'https://errors.example.test', siteErrors: 'keep' } } })
   })
   afterAll(async () => {
     await test.close()

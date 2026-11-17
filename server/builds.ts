@@ -44,7 +44,7 @@ export interface ReleaseServer {
  * token, organisation and project.
  */
 export function releaseServerOf(settings: BuildMarkerSettings): ReleaseServer | { skipped: BuildMarkerSkip } {
-  if (!settings.siteErrors) return { skipped: 'site-errors-off' }
+  if (settings.siteErrors !== 'forward') return { skipped: 'site-errors-off' }
   const target = routeOf(parseRules(settings.rules), { source: 'site', plugin: null })
   if (target === 'none') return { skipped: 'not-forwarded' }
   const dsn = parseDsn(target === 'other' ? settings.otherDsn : settings.dsn)
