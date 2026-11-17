@@ -44,7 +44,8 @@ test('keeps a destination\'s server and DSN, the DSN encrypted and never shown a
   const reloaded = page.getByTestId('plugin-settings-form')
   await expect(reloaded.getByLabel('Server address').first()).toHaveValue(server)
   await expect(reloaded.getByLabel('DSN').first()).toHaveValue('')
-  await expect(reloaded.getByText('Saved. Type a new value to replace it.')).toBeVisible()
+  // The DSN and the release token: each kept, neither shown.
+  await expect(reloaded.getByText('Saved. Type a new value to replace it.')).toHaveCount(2)
 })
 
 test('keeps a rule that leaves an error source to SHADE\'s own reporting', async ({ page }) => {
