@@ -8,7 +8,8 @@
       "sections": {
         "default": "Standaardserver",
         "other": "Andere server",
-        "rules": "Regels"
+        "rules": "Regels",
+        "builds": "Builds van de site"
       },
       "server": "Serveradres",
       "serverHelp": "Het adres van je GlitchTip of Sentry, zoals https://errors.example.org. Het moet dezelfde host zijn als die van de DSN. Alleen dit adres wordt aangeroepen. Laat leeg om niets door te sturen.",
@@ -16,6 +17,12 @@
       "dsn": "DSN",
       "dsnHelp": "Uit je project: https://SLEUTEL{'@'}HOST/PROJECT. Versleuteld bewaard en nooit meer getoond.",
       "otherDsnHelp": "De DSN van het project op de andere server. Versleuteld bewaard en nooit meer getoond.",
+      "releaseToken": "Auth-token",
+      "releaseTokenHelp": "Een auth-token van de server waar fouten van de site heen gaan, dat releases mag schrijven (project:releases). Daarmee wordt elke build van de site op die server gemarkeerd, zodat een fout laat zien na welke build hij kwam. Versleuteld opgeslagen en nooit meer getoond.",
+      "organisation": "Organisatie",
+      "organisationHelp": "De slug van de organisatie op die server, zoals shade.",
+      "project": "Project",
+      "projectHelp": "De slug van het project waar fouten van de site heen gaan, zoals site.",
       "environment": "Omgevingsnaam",
       "environmentHelp": "Optioneel, zoals production. Wordt bij elke fout getoond.",
       "siteErrors": "Fouten uit browsers doorsturen",

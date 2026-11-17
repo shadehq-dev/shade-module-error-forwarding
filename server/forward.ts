@@ -76,7 +76,10 @@ export function stackFrames(stack: string): StackFrame[] | null {
   return frames.length ? frames.reverse() : null
 }
 
-/** The event of one error. Tags like core's: source, plugin, role and request id; nothing else about the error leaves. */
+/**
+ * The event of one error. Tags like core's: source, plugin, role and request id; nothing else about the error leaves.
+ * The release is the site build's for a site error that named one (plan ER1), else SHADE's version.
+ */
 export function sentryEvent(error: ReportedError, options: { eventId: string, environment: string | null, now: Date }): Record<string, unknown> {
   const frames = error.stack ? stackFrames(error.stack) : null
   return {
@@ -84,7 +87,7 @@ export function sentryEvent(error: ReportedError, options: { eventId: string, en
     timestamp: options.now.getTime() / 1000,
     platform: 'node',
     level: 'error',
-    release: `shade@${error.version}`,
+    release: error.release ?? `shade@${error.version}`,
     ...(options.environment ? { environment: options.environment } : {}),
     exception: { values: [{ type: error.name, value: error.message, ...(frames ? { stacktrace: { frames } } : {}) }] },
     tags: {

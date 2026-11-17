@@ -8,6 +8,8 @@ import { MAX_RULES, RULE_SOURCES, RULE_TARGETS } from './rules.ts'
  * A destination is two settings: its DSN (a secret: it holds a key) and its server's address. The address is what the
  * `network` capability allows (`fromSettings`); SHADE refuses an address with a key in it, so the DSN cannot be it.
  * The DSN must be on that server. There are two destinations, the default and one other: a rule names one of them.
+ * The site's builds (plan ER1) are marked on the server site errors go to, with an auth token, organisation and project
+ * of that server.
  */
 export const SETTINGS_FIELDS = [
   { kind: 'url', name: 'server', section: 'errorForwarding.settings.sections.default', label: 'errorForwarding.settings.server', help: 'errorForwarding.settings.serverHelp' },
@@ -30,11 +32,14 @@ export const SETTINGS_FIELDS = [
       { kind: 'text', name: 'plugin', label: 'errorForwarding.settings.rulePlugin', help: 'errorForwarding.settings.rulePluginHelp', maxLength: 63 },
       { kind: 'select', name: 'to', label: 'errorForwarding.settings.ruleTo', required: true, defaultValue: 'default', options: RULE_TARGETS.map(value => ({ label: `errorForwarding.settings.targets.${value}`, value })) }
     ]
-  }
+  },
+  { kind: 'text', name: 'releaseToken', section: 'errorForwarding.settings.sections.builds', label: 'errorForwarding.settings.releaseToken', help: 'errorForwarding.settings.releaseTokenHelp', maxLength: 200 },
+  { kind: 'text', name: 'organisation', section: 'errorForwarding.settings.sections.builds', label: 'errorForwarding.settings.organisation', help: 'errorForwarding.settings.organisationHelp', maxLength: 50 },
+  { kind: 'text', name: 'project', section: 'errorForwarding.settings.sections.builds', label: 'errorForwarding.settings.project', help: 'errorForwarding.settings.projectHelp', maxLength: 50 }
 ] as const satisfies readonly FieldDescriptor[]
 
-/** The two DSNs hold keys: stored encrypted, never sent back to the browser. */
-export const SECRET_SETTINGS = ['dsn', 'otherDsn'] as const
+/** The two DSNs and the release token hold keys: stored encrypted, never sent back to the browser. */
+export const SECRET_SETTINGS = ['dsn', 'otherDsn', 'releaseToken'] as const
 
 /** The settings whose address the plugin may call, read at every call. */
 export const HOST_SETTINGS = ['server', 'otherServer'] as const

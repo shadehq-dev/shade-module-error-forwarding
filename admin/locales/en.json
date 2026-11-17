@@ -8,7 +8,8 @@
       "sections": {
         "default": "Default server",
         "other": "Other server",
-        "rules": "Rules"
+        "rules": "Rules",
+        "builds": "Site builds"
       },
       "server": "Server address",
       "serverHelp": "The address of your GlitchTip or Sentry, such as https://errors.example.org. It must be the same host as the DSN. Only this address is called. Leave empty to forward nothing.",
@@ -16,6 +17,12 @@
       "dsn": "DSN",
       "dsnHelp": "From your project: https://KEY{'@'}HOST/PROJECT. Stored encrypted and never shown again.",
       "otherDsnHelp": "The DSN of the project on the other server. Stored encrypted and never shown again.",
+      "releaseToken": "Auth token",
+      "releaseTokenHelp": "An auth token of the server site errors go to, allowed to write releases (project:releases). With it, each build of the site is marked on that server, so an error shows the build it came after. Stored encrypted and never shown again.",
+      "organisation": "Organisation",
+      "organisationHelp": "The organisation's slug on that server, such as shade.",
+      "project": "Project",
+      "projectHelp": "The slug of the project site errors go to, such as site.",
       "environment": "Environment name",
       "environmentHelp": "Optional, such as production. Shown with each error.",
       "siteErrors": "Forward errors that browsers wrote",
