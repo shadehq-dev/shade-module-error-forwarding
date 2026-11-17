@@ -43,8 +43,8 @@ export const SETTINGS_FIELDS = [
       { kind: 'select', name: 'to', label: 'errorForwarding.settings.ruleTo', required: true, defaultValue: 'default', options: RULE_TARGETS.map(value => ({ label: `errorForwarding.settings.targets.${value}`, value })) },
       { kind: 'number', name: 'sampleRate', label: 'errorForwarding.settings.sampleRate', help: 'errorForwarding.settings.sampleRateHelp', min: 0, max: 100, step: 1, defaultValue: 100 },
       { kind: 'toggle', name: 'dropMessage', label: 'errorForwarding.settings.dropMessage', help: 'errorForwarding.settings.dropMessageHelp', defaultValue: false },
-      { kind: 'toggle', name: 'dropStack', label: 'errorForwarding.settings.dropStack', defaultValue: false },
-      { kind: 'toggle', name: 'dropRequestId', label: 'errorForwarding.settings.dropRequestId', defaultValue: false }
+      { kind: 'toggle', name: 'dropStack', label: 'errorForwarding.settings.dropStack', help: 'errorForwarding.settings.dropStackHelp', defaultValue: false },
+      { kind: 'toggle', name: 'dropRequestId', label: 'errorForwarding.settings.dropRequestId', help: 'errorForwarding.settings.dropRequestIdHelp', defaultValue: false }
     ]
   },
   { kind: 'toggle', name: 'hideNumbers', section: 'errorForwarding.settings.sections.privacy', label: 'errorForwarding.settings.hideNumbers', help: 'errorForwarding.settings.hideNumbersHelp', defaultValue: true },
