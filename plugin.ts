@@ -1,11 +1,13 @@
 import { definePlugin } from '@shadestack/plugin-sdk/server'
 import { markBuild } from './server/builds.ts'
 import { forward, health } from './server/forward.ts'
+import { uploadSourceMap } from './server/source-maps.ts'
 import { HOST_SETTINGS, SECRET_SETTINGS, SETTINGS_FIELDS } from './shared/settings.ts'
 
 export * from './shared/builds.ts'
 export * from './shared/rules.ts'
 export * from './shared/settings.ts'
+export * from './shared/source-maps.ts'
 
 /**
  * Error forwarding: sends each error SHADE stores to a GlitchTip or Sentry the client picks, by routing rules
@@ -35,6 +37,14 @@ export default definePlugin({
         auth: 'token',
         rateLimit: { limit: 30, windowMs: 60_000, key: 'token' },
         handler: (ctx, request) => markBuild(ctx, request.body)
+      },
+      {
+        // Then each of its scripts with its source map (plan ER2): one script a request, so a build sends many.
+        method: 'POST',
+        path: '/builds/source-maps',
+        auth: 'token',
+        rateLimit: { limit: 600, windowMs: 60_000, key: 'token' },
+        handler: (ctx, request) => uploadSourceMap(ctx, request.body)
       }
     ]
   },

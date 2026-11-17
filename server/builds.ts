@@ -1,5 +1,5 @@
 import { assertCan, getPluginSettings, parseInput, pluginFetch, recordAudit, type ServiceContext } from '@shadestack/plugin-sdk/server'
-import { BuildMarkerInput, type BuildMarkerAnswer } from '../shared/builds.ts'
+import { BuildMarkerInput, type BuildMarkerAnswer, type BuildMarkerSkip } from '../shared/builds.ts'
 import { parseRules, routeOf } from '../shared/rules.ts'
 import type { ErrorForwardingSettingValues } from '../shared/settings.ts'
 import { parseDsn, PLUGIN_NAME, type Fetcher } from './forward.ts'
@@ -30,30 +30,47 @@ async function post(fetch: Fetcher, url: string, token: string, body: unknown): 
   })
 }
 
+/** The server a site build's release and source maps go to, with the token and slugs to use there. */
+export interface ReleaseServer {
+  origin: string
+  token: string
+  organisation: string
+  project: string
+}
+
 /**
- * Marks the build on the server site errors go to. Nothing is sent while site errors are not forwarded (the switch
- * off, or a rule says don't), without a DSN where they go, or without the token, organisation and project. A server
- * that answers anything else than taken throws, without repeating the token.
+ * Where a site build's release and source maps go: the server site errors go to (a site error names no plugin), or
+ * why nothing goes: site errors not forwarded (the switch off, or a rule says don't), no DSN where they go, or no
+ * token, organisation and project.
  */
-export async function markBuildWith(input: BuildMarkerInput, deps: { settings: BuildMarkerSettings, fetch: Fetcher }): Promise<BuildMarkerAnswer> {
-  const { settings } = deps
-  if (!settings.siteErrors) return { marked: false, skipped: 'site-errors-off' }
-  // Where a site error goes: a site error names no plugin.
+export function releaseServerOf(settings: BuildMarkerSettings): ReleaseServer | { skipped: BuildMarkerSkip } {
+  if (!settings.siteErrors) return { skipped: 'site-errors-off' }
   const target = routeOf(parseRules(settings.rules), { source: 'site', plugin: null })
-  if (target === 'none') return { marked: false, skipped: 'not-forwarded' }
+  if (target === 'none') return { skipped: 'not-forwarded' }
   const dsn = parseDsn(target === 'other' ? settings.otherDsn : settings.dsn)
-  if (!dsn) return { marked: false, skipped: 'no-dsn' }
+  if (!dsn) return { skipped: 'no-dsn' }
   const token = settings.releaseToken?.trim()
   const organisation = settings.organisation?.trim() ?? ''
   const project = settings.project?.trim() ?? ''
-  if (!token || !SLUG.test(organisation) || !SLUG.test(project)) return { marked: false, skipped: 'no-release-settings' }
+  if (!token || !SLUG.test(organisation) || !SLUG.test(project)) return { skipped: 'no-release-settings' }
+  return { origin: dsn.origin, token, organisation, project }
+}
 
-  const releases = `${dsn.origin}/api/0/organizations/${organisation}/releases/`
+/**
+ * Marks the build on the server site errors go to (`releaseServerOf`); nothing is sent when it says why not. A server
+ * that answers anything else than taken throws, without repeating the token.
+ */
+export async function markBuildWith(input: BuildMarkerInput, deps: { settings: BuildMarkerSettings, fetch: Fetcher }): Promise<BuildMarkerAnswer> {
+  const server = releaseServerOf(deps.settings)
+  if ('skipped' in server) return { marked: false, skipped: server.skipped }
+  const { token, organisation, project } = server
+
+  const releases = `${server.origin}/api/0/organizations/${organisation}/releases/`
   const release = await post(deps.fetch, releases, token, { version: input.release, projects: [project] })
   // 208: the release was there already (a build of the same release again).
   if (!release.ok) throw new Error(`the error server answered ${release.status} to the release`)
   const deploy = await post(deps.fetch, `${releases}${encodeURIComponent(input.release)}/deploys/`, token, {
-    environment: settings.environment?.trim() || 'production',
+    environment: deps.settings.environment?.trim() || 'production',
     dateStarted: input.startedAt,
     dateFinished: input.finishedAt
   })

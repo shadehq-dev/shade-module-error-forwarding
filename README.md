@@ -36,6 +36,23 @@ the server's word; in SHADE a build). A 404 or 405 to the deploy keeps the relea
 Nothing is sent while site errors are off or not forwarded, or without a DSN, token, organisation or project; the answer
 says which (`{ marked: false, skipped }`). A marked build is audited (`error-forwarding.build.mark`).
 
+## Source maps (plan ER2)
+
+Then the build sends each script with its source map, one pair a request, to `POST
+/api/plugins/error-forwarding/builds/source-maps` (the same token and action; 600 a minute per token): `{ release, path,
+source, map }`, the path a built script's (`/_astro/index.B1c2.js`), the files gzipped and base64 (450 000 characters
+each, within the API's 1 MB body; 20 MB unpacked). A map that is not version 3 is refused before anything is sent. To
+the same server as the release marker (and nothing while that would send nothing), the pair goes as a release bundle,
+the way sentry-cli sends one and both Sentry and GlitchTip take it: a stored ZIP (`server/zip.ts`, written here: Node has
+no ZIP writer, and a stored archive needs only CRC-32) with `manifest.json` (the script as `~/<path>`, a
+`minified_source` whose `Sourcemap` header names its map), cut into chunks of the server's size, each gzipped and named
+by its SHA-1 (`GET` then `POST /api/0/organizations/<org>/chunk-upload/`; a chunk address on another origin is refused),
+then `POST …/releases/<release>/assemble/` with the archive's checksum. GlitchTip has no `releases/<release>/files/`
+upload. Not audited per file: the build's marker is.
+
+A browser's error goes as `platform: 'javascript'`, each frame with its https address as `abs_path` (V8's stacks, and
+Firefox's and Safari's `name@address:line:column`), which is how the server finds the script and applies its map.
+
 ## Settings
 
 | Setting | Meaning |
@@ -66,6 +83,7 @@ EU, and the client must know of it (decision 0018).
 
 `plugin.ts` (manifest), `shared/rules.ts` (rules), `shared/settings.ts` (the form), `server/forward.ts` (DSN, envelope,
 the send, the once-a-minute repeats, the health check), `shared/builds.ts` (the build route's input), `server/builds.ts`
-(the release marker). Tests are in `test/`, mirroring those paths. `pnpm typecheck`, `pnpm test`;
+(the release marker), `shared/source-maps.ts` and `server/source-maps.ts` (the source maps), `server/zip.ts` (the
+bundle's archive). Tests are in `test/`, mirroring those paths. `pnpm typecheck`, `pnpm test`;
 `pnpm test:e2e` runs `e2e/error-forwarding.spec.ts` against SHADE's test instance with this plugin installed as a package
 (its settings form: a destination kept with its DSN and release token encrypted and never shown again, a rule kept).
