@@ -24,6 +24,8 @@ test('keeps a destination\'s server and DSN, the DSN encrypted and never shown a
   // Strict by default (plan ER3): browsers' errors stay here, and long numbers and ids are hidden.
   await expect(form.getByRole('combobox', { name: 'Errors that browsers wrote' })).toContainText('Keep them here')
   await expect(form.getByLabel('Hide long numbers and ids')).toBeChecked()
+  // A toggle is a setting row (SHADE's SettingRow): the switch, its label and one line of what it does.
+  await expect(form.getByRole('switch', { name: 'Hide long numbers and ids' })).toHaveAccessibleDescription(/^Numbers of six digits or more/)
 
   const server = `https://errors-${Date.now()}.example.org`
   const dsn = `${server.replace('https://', 'https://public-key@')}/42`
