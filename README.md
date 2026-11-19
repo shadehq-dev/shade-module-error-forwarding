@@ -1,6 +1,6 @@
 # Error forwarding
 
-A SHADE plugin (`error-forwarding`): sends the errors SHADE stores to a self-hosted GlitchTip or Sentry the client picks,
+A SHADE plugin (`error-forwarding`): sends the errors SHADE stores to a self-hosted GlitchTip or Sentry the business picks,
 with routing rules (decisions 0019 point 8 and 0019 points 11.5 and 11.6). Trusted plugins only; one per instance. Off until
 an admin turns it on, and silent until a server and a DSN are set.
 
@@ -87,7 +87,7 @@ message drops the stack's text too, keeping its frames).
 
 ## Privacy
 
-Nothing is sent without a server and a DSN. The server receives error messages, so it must be the client's own or in the
+Nothing is sent without a server and a DSN. The server receives error messages, so it must be the business's own or in the
 EU, and the client must know of it (decision 0018).
 
 ## Code
