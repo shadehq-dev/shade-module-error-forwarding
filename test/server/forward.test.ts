@@ -1,6 +1,7 @@
 import type { ReportedError } from '@shadestack/plugin-sdk/server'
 import { describe, expect, it } from 'vitest'
 import { OutboundFailure } from '@shadestack/plugin-sdk/server'
+import type { Delivery } from '../../shared/deliveries.ts'
 import { destinationProblem, forwardWith, healthOf, parseDsn, REPEAT_EVERY_MS, repeatSentLately, sentryEnvelope, sentryEvent, stackFrames, type ForwardDeps } from '../../server/forward.ts'
 
 const error: ReportedError = {
@@ -307,5 +308,41 @@ describe('a send SHADE refused over its limit (decision 0008 point 3)', () => {
         throw new Error('not recorded')
       }
     })).rejects.toMatchObject({ reason: 'connection' })
+  })
+})
+
+describe('the last sends, for the settings (plan ER4)', () => {
+  /** Forwards one error and returns what it told `onDelivery`. */
+  async function delivered(overrides: Partial<ForwardDeps>, status = 200, settings: Partial<ForwardDeps['settings']> = {}) {
+    const { deps } = setup(settings, status)
+    const seen: Delivery[] = []
+    await forwardWith({ ...error, groupId: `g-${Math.random()}` }, { ...deps, ...overrides, onDelivery: delivery => void seen.push(delivery) }).catch(() => undefined)
+    return seen
+  }
+
+  it('tells each try with its outcome, destination, the group and the error\'s type, never its message', async () => {
+    const [sent] = await delivered({})
+    expect(sent).toMatchObject({ outcome: 'sent', destination: 'default', name: 'TypeError', status: 200, reason: null })
+    expect(JSON.stringify(sent)).not.toContain('x is not a function')
+    expect(await delivered({}, 500)).toEqual([expect.objectContaining({ outcome: 'failed', status: 500, reason: 'the error server answered 500' })])
+    const throttled = await delivered({ fetch: async () => {
+      throw new OutboundFailure('throttled', 'errors.example.org', undefined, null)
+    } })
+    expect(throttled).toEqual([expect.objectContaining({ outcome: 'throttled', status: null })])
+  })
+
+  it('tells a server that could not be reached by the failure\'s type only, and a bad DSN without its key', async () => {
+    const [unreachable] = await delivered({ fetch: async () => {
+      throw new OutboundFailure('connection', 'errors.example.org')
+    } })
+    expect(unreachable).toMatchObject({ outcome: 'failed', reason: 'the error server could not be reached (OutboundFailure)' })
+    const [bad] = await delivered({}, 200, { dsn: 'https://abcdef0123456789@' })
+    expect(bad).toMatchObject({ outcome: 'failed' })
+    expect(bad!.reason).not.toContain('abcdef0123456789')
+  })
+
+  it('tells nothing for an error it does not send: declined, or kept by the rules', async () => {
+    expect(await delivered({}, 200, { dsn: '' })).toEqual([])
+    expect(await delivered({}, 200, { rules: [{ source: 'hook', plugin: null, to: 'none', sampleRate: 100, dropMessage: false, dropStack: false, dropRequestId: false }] })).toEqual([])
   })
 })

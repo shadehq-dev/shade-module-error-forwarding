@@ -4,6 +4,26 @@
       "title": "Error forwarding",
       "description": "Sends the errors SHADE stores to a GlitchTip or Sentry you choose, with rules for which go where."
     },
+    "deliveries": {
+      "title": "Sending",
+      "lastSent": "Last sent",
+      "lastFailed": "Last failed",
+      "throttled": "Over SHADE's limit",
+      "throttledCount": "{count} error not sent, the last {at} | {count} errors not sent, the last {at}",
+      "never": "Never",
+      "latest": "The last 20 sends",
+      "none": "Nothing sent yet.",
+      "answered": "The server answered {status}.",
+      "outcome": {
+        "sent": "Sent to the {server}",
+        "failed": "Not sent to the {server}",
+        "throttled": "Not sent: over SHADE's limit of calls to the {server}"
+      },
+      "server": {
+        "default": "default server",
+        "other": "other server"
+      }
+    },
     "settings": {
       "sections": {
         "default": "Default server",

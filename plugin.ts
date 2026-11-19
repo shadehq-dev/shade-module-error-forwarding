@@ -1,6 +1,6 @@
 import { definePlugin } from '@shadestack/plugin-sdk/server'
 import { markBuild } from './server/builds.ts'
-import { forward, health } from './server/forward.ts'
+import { forward, health, listDeliveries } from './server/forward.ts'
 import { uploadSourceMap } from './server/source-maps.ts'
 import { HOST_SETTINGS, SECRET_SETTINGS, SETTINGS_FIELDS } from './shared/settings.ts'
 
@@ -20,10 +20,11 @@ export default definePlugin({
   shade: '^0.1.0',
   description: 'Sends the errors SHADE stores to a GlitchTip or Sentry you choose, with rules for which go where.',
   // What it may do (SHADE decision 0008): call the servers whose addresses are in its settings, and take the site
-  // build's release marker on its token route. Its kv holds only the count of sends SHADE refused over its limit of
-  // calls (decision 0008 point 3). Nothing else; the servers are the client's to choose, so no host is
-  // fixed here.
-  capabilities: { http: {}, network: { hosts: [], fromSettings: [...HOST_SETTINGS] }, kv: { data: { purpose: 'How many errors were not sent because SHADE limits its calls to the error server, and when the last one was', personal: 'none' } } },
+  // build's release marker on its token route. Its kv holds the last 20 sends (outcome, destination, the error group's
+  // id and type, never its message) and the count of sends SHADE refused over its limit of calls (decision 0008
+  // point 3); it shows them in a settings section (adminPlaces). Nothing else; the servers are the client's to
+  // choose, so no host is fixed here.
+  capabilities: { http: {}, adminPlaces: {}, network: { hosts: [], fromSettings: [...HOST_SETTINGS] }, kv: { data: { purpose: 'The last 20 errors sent on (whether each went, to which server, its error group and type), how many were not sent because SHADE limits its calls to the error server, and when the last one was', personal: 'none' } } },
 
   settings: { fields: SETTINGS_FIELDS, secrets: [...SECRET_SETTINGS] },
 
@@ -31,6 +32,12 @@ export default definePlugin({
 
   server: {
     routes: [
+      {
+        // The settings' list of the last sends (plan ER4), for admins.
+        method: 'GET',
+        path: '/deliveries',
+        handler: ctx => listDeliveries(ctx)
+      },
       {
         // The site's build names its release when it is done (plan ER1), with the site's build token.
         method: 'POST',
@@ -53,5 +60,9 @@ export default definePlugin({
   // A DSN that is not one, or not on its server, shows on the Plugins page (the form cannot check it on save).
   health,
 
-  admin: { locales: 'admin/locales' }
+  admin: {
+    locales: 'admin/locales',
+    // Below the settings form: whether forwarding works, from its last sends (plan ER4).
+    settings: [{ id: 'deliveries', label: 'errorForwarding.deliveries.title', file: 'admin/DeliveriesSection.vue' }]
+  }
 })
