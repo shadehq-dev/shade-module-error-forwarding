@@ -4,6 +4,26 @@
       "title": "Foutdoorsturing",
       "description": "Stuurt de fouten die SHADE bewaart door naar een GlitchTip of Sentry naar keuze, met regels voor welke waarheen gaan."
     },
+    "deliveries": {
+      "title": "Versturen",
+      "lastSent": "Laatst verstuurd",
+      "lastFailed": "Laatst mislukt",
+      "throttled": "Boven de limiet van SHADE",
+      "throttledCount": "{count} fout niet verstuurd, de laatste {at} | {count} fouten niet verstuurd, de laatste {at}",
+      "never": "Nooit",
+      "latest": "De laatste 20 keer versturen",
+      "none": "Nog niets verstuurd.",
+      "answered": "De server antwoordde {status}.",
+      "outcome": {
+        "sent": "Verstuurd naar de {server}",
+        "failed": "Niet verstuurd naar de {server}",
+        "throttled": "Niet verstuurd: boven de limiet van SHADE voor de {server}"
+      },
+      "server": {
+        "default": "standaardserver",
+        "other": "andere server"
+      }
+    },
     "settings": {
       "sections": {
         "default": "Standaardserver",

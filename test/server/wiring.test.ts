@@ -4,7 +4,7 @@ import { SYSTEM_ACTOR_ID, type ReportedError } from '@shadestack/plugin-sdk/serv
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import errorForwarding from '../../plugin.ts'
 import { markBuild } from '../../server/builds.ts'
-import { forward, health } from '../../server/forward.ts'
+import { forward, health, listDeliveries, recordDelivery } from '../../server/forward.ts'
 
 const error: ReportedError = { groupId: 'g', source: 'api', level: 'error', plugin: null, name: 'Error', message: 'boom', stack: null, requestId: null, version: '0.1.0', release: null, reported: 'server', occurrence: 'new' }
 const pluginsDir = fileURLToPath(new URL('../../..', import.meta.url))
@@ -34,5 +34,17 @@ describe('error forwarding in an instance', () => {
     const builder = test.ctx('editor', { extra: { actor: { id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Site build', token: { kind: 'build', actions: [] } }, via: 'api' } })
     await expect(markBuild(builder, { ...marker, release: 'not a release' })).rejects.toMatchObject({ code: 'VALIDATION' })
     expect(await markBuild(builder, marker)).toEqual({ marked: false, skipped: 'site-errors-off' })
+  })
+
+  it('keeps the last sends in its kv, newest first, shown to admins only (plan ER4)', async () => {
+    const at = (minute: number) => new Date(Date.UTC(2026, 10, 19, 9, minute)).toISOString()
+    // Two sends at once: both kept, neither overwrites the other.
+    await Promise.all([1, 2].map(minute => recordDelivery(test.ctx(null), { at: at(minute), outcome: 'sent', destination: 'default', group: `g${minute}`, name: 'Error', status: 200, reason: null })))
+    await recordDelivery(test.ctx(null), { at: at(3), outcome: 'failed', destination: 'other', group: 'g3', name: 'Error', status: 502, reason: 'the error server answered 502' })
+    const view = await listDeliveries(test.ctx('admin'))
+    expect(view.items.map(item => item.group).toSorted()).toEqual(['g1', 'g2', 'g3'])
+    expect(view.items[0]).toMatchObject({ group: 'g3', outcome: 'failed' })
+    expect(view.throttled).toEqual({ count: 0, at: null })
+    await expect(listDeliveries(test.ctx('editor'))).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 })
