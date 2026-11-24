@@ -6,7 +6,6 @@ import { MAX_RULES, RULE_SOURCES, RULE_TARGETS } from './rules.ts'
  * SHADE's own reporting sends them), forwarded by the rules, or left to SHADE's own reporting.
  */
 export const SITE_ERROR_MODES = ['keep', 'forward', 'port'] as const
-export type SiteErrorMode = (typeof SITE_ERROR_MODES)[number]
 
 /** At most this many words to hide. */
 export const MAX_HIDDEN_WORDS = 20

@@ -7,7 +7,6 @@ import * as z from 'zod'
 
 /** The `source` a rule matches: `any`, one of the error log's fixed sources, or `plugin` for every `plugin:<name>`. */
 export const RULE_SOURCES = ['any', 'api', 'hook', 'job', 'sandbox', 'site', 'plugin'] as const
-export type RuleSource = (typeof RULE_SOURCES)[number]
 
 /** Where a matching error goes: the default destination, the other one, or nowhere (core's own sending decides). */
 export const RULE_TARGETS = ['default', 'other', 'none'] as const
