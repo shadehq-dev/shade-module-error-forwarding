@@ -88,7 +88,7 @@ message drops the stack's text too, keeping its frames).
 ## Privacy
 
 Nothing is sent without a server and a DSN. The server receives error messages, so it must be the business's own or in the
-EU, and the client must know of it (decision 0018).
+EU, and the business must know of it (decision 0018).
 
 ## Code
 
