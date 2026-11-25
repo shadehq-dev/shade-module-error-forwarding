@@ -12,7 +12,7 @@
     "type": "git",
     "url": "git+https://github.com/shadehq-dev/shade-plugin-error-forwarding.git"
   },
-  "description": "Error forwarding: a SHADE plugin (sends the errors SHADE stores to a GlitchTip or Sentry the client picks, with routing rules).",
+  "description": "Error forwarding: a SHADE plugin (sends the errors SHADE stores to a GlitchTip or Sentry the business picks, with routing rules).",
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
