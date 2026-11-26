@@ -7,7 +7,7 @@ import type { ErrorForwardingSettingValues } from '../shared/settings.ts'
 import { outgoingError, type ExtraScrub } from './scrub.ts'
 
 /*
- * Sends one stored error to a Sentry-compatible server (decision 0019 point 11.5): one envelope with one `event` item,
+ * Sends one stored error to a Sentry-compatible server (decision 0018 point 11.5): one envelope with one `event` item,
  * in the format of core's own sender (`apps/api/src/error-reporting/sentry.ts`), built here without a Sentry package.
  * Only the fields of the `ReportedError` go. The call is `pluginFetch`, so the `network` capability holds: https
  * only, public addresses, and only the address of the `server` or `otherServer` setting.
@@ -17,7 +17,7 @@ export const PLUGIN_NAME = 'error-forwarding'
 const CLIENT = 'shade-plugin-error-forwarding/0.1.0'
 /** Core gives a forwarding plugin 5 seconds from when it asks; stop the request a little sooner. */
 const REQUEST_TIMEOUT_MS = 4500
-/** A repeat of one error group goes at most this often (decision 0019 point 11.5): a loop failing fast sends one a minute. */
+/** A repeat of one error group goes at most this often (decision 0018 point 11.5): a loop failing fast sends one a minute. */
 export const REPEAT_EVERY_MS = 60_000
 /** How many groups the log of recent sends keeps before it drops those older than a minute. */
 const SENT_LOG_PRUNE_AT = 1000
@@ -108,7 +108,7 @@ export function sentryEvent(error: ReportedError, options: { eventId: string, en
     timestamp: options.now.getTime() / 1000,
     // A browser's error is JavaScript to the error server, which then applies the site's source maps (plan ER2).
     platform: browser ? 'javascript' : 'node',
-    // SHADE's level, `error` or `warning`, is the error server's of the same name (SHADE decision 0019 point 2).
+    // SHADE's level, `error` or `warning`, is the error server's of the same name (SHADE decision 0018 point 2).
     level: error.level,
     release: error.release ?? `shade@${error.version}`,
     ...(options.environment ? { environment: options.environment } : {}),
@@ -142,7 +142,7 @@ export type Fetcher = (url: string, init: RequestInit) => Promise<Response>
 export interface ForwardDeps {
   settings: Pick<ErrorForwardingSettingValues, 'server' | 'dsn' | 'environment' | 'siteErrors' | 'otherServer' | 'otherDsn' | 'rules' | 'hideNumbers' | 'hiddenWords'>
   fetch: Fetcher
-  /** Called when SHADE refused the send because the plugin is over its limit of calls to the error server (decision 0008 point 3); `retryAt` is when the minute ends. */
+  /** Called when SHADE refused the send because the plugin is over its limit of calls to the error server (decision 0011 point 13); `retryAt` is when the minute ends. */
   onThrottled?: (retryAt: number | null) => Promise<void> | void
   /** Called with each try to send (sent, failed or throttled), for the settings' list of the last sends (plan ER4). */
   onDelivery?: (delivery: Delivery) => Promise<void> | void
@@ -197,7 +197,7 @@ function destinationTrouble(target: 'default' | 'other', server: string | null |
 }
 
 /**
- * The plugin's health (decision 0010 point 23): a DSN that is not one, or not on its server, shows on the Plugins page,
+ * The plugin's health (decision 0013 point 19): a DSN that is not one, or not on its server, shows on the Plugins page,
  * since the settings form cannot check it on save and each send would otherwise only log a warning.
  */
 export function healthOf(settings: ForwardDeps['settings']): { ok: boolean, note?: string } {
@@ -273,7 +273,7 @@ export async function forwardWith(error: ReportedError, deps: ForwardDeps): Prom
 }
 
 /**
- * A send SHADE refused over the plugin's limit (decision 0008 point 3), recorded in the plugin's kv: how many in all and
+ * A send SHADE refused over the plugin's limit (decision 0011 point 13), recorded in the plugin's kv: how many in all and
  * the last one's time, and in the log. Never throws: recording must not turn a kept error into a failed one.
  */
 export async function recordThrottled(ctx: ServiceContext, retryAt: number | null): Promise<void> {

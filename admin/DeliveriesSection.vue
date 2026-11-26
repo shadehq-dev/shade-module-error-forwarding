@@ -2,7 +2,7 @@
 /**
  * Whether forwarding works (plan ER4), below the plugin's settings: when an error last went, last failed and was last
  * refused over SHADE's limit of calls, then the last 20 sends as a `Timeline`, newest first. Read through the plugin's
- * own route (admins only). Built from the admin patterns (decision 0009 point 16): `KeyValue` and `Timeline`.
+ * own route (admins only). Built from the admin patterns (decision 0012 point 16): `KeyValue` and `Timeline`.
  */
 import type { PluginSettingsProps } from '@shadestack/plugin-sdk/shared'
 import type { DeliveriesView, Delivery } from '../shared/deliveries'
