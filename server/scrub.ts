@@ -3,7 +3,7 @@ import type { Rule } from '../shared/rules.ts'
 
 /*
  * Scrubbing on top of core's (plan ER3): core has already taken out email and IP addresses, query strings, credentials
- * and tokens (decision 0019 point 11.6). Before an error leaves, the plugin also hides long numbers and ids with core's
+ * and tokens (decision 0018 point 11.6). Before an error leaves, the plugin also hides long numbers and ids with core's
  * strict level (`scrub`'s `strict`, on by default: phone numbers, citizen and customer numbers, IBANs, UUIDs; dates stay
  * readable) and the admin's own words, in the message and in the stack's text; never in a stack's frames, whose
  * addresses, lines and columns the error server needs. A rule may drop the message, the stack or the request id altogether.

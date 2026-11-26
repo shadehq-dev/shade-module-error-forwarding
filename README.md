@@ -1,7 +1,7 @@
 # Error forwarding
 
 A SHADE plugin (`error-forwarding`): sends the errors SHADE stores to a self-hosted GlitchTip or Sentry the business picks,
-with routing rules (decisions 0019 point 8 and 0019 points 11.5 and 11.6). Trusted plugins only; one per instance. Off until
+with routing rules (decisions 0018 point 8 and 0018 points 11.5 and 11.6). Trusted plugins only; one per instance. Off until
 an admin turns it on, and silent until a server and a DSN are set.
 
 ## How it works
@@ -13,7 +13,7 @@ It answers:
   does not add to the load), or it repeats an error group this process sent less than a minute ago (each group's
   repeats go at most once a minute; new and reopened errors always go, and the error log counts every one). Core
   sends nothing itself.
-- `'kept'` (plan ER3, decision 0019 point 11.5 as amended on 17 November 2026): the admin's settings keep it in the
+- `'kept'` (plan ER3, decision 0018 point 11.5 as amended on 17 November 2026): the admin's settings keep it in the
   instance: a browser's error while **Errors that browsers wrote** is *keep* (the default), or an error the matching
   rule's sample rate leaves out. Core sends nothing either; the error log has it.
 - `'declined'`: a rule says "don't forward", no DSN is set for where the rules send it, or it is a browser's error left
@@ -72,7 +72,7 @@ Why an address next to each DSN: the plugin's `network` capability is `{ hosts: 
 (beside `http`, for the build route). SHADE allows the origin of a named setting's current value (https, public addresses only) and refuses an address with a
 key in it, so the DSN cannot be that setting. Nothing else can be called.
 
-SHADE limits a plugin's calls to each host (120 a minute unless a plugin or an admin sets fewer; decision 0008 point 3). A send over the limit is refused at once: the plugin answers `'kept'` (the error stays in the instance's error log; core's own port does not send it either, or the limit would be bypassed) and records it in its kv (`throttled-sends`: the count in all; `last-throttled-send`: when), which is why the plugin has a `kv` capability. The Plugins page shows the refused calls per host.
+SHADE limits a plugin's calls to each host (120 a minute unless a plugin or an admin sets fewer; decision 0011 point 13). A send over the limit is refused at once: the plugin answers `'kept'` (the error stays in the instance's error log; core's own port does not send it either, or the limit would be bypassed) and records it in its kv (`throttled-sends`: the count in all; `last-throttled-send`: when), which is why the plugin has a `kv` capability. The Plugins page shows the refused calls per host.
 
 The kv also keeps the last 20 sends (`deliveries`, plan ER4): each try's outcome (`sent`, `failed` or `throttled`), destination, the error group's id and the error's type, never its message, with the server's status or the plugin's own reason. `recordDelivery` adds one with the kv's `ifUnchanged`, so two sends at once don't overwrite each other. The settings section **Sending** (`admin/DeliveriesSection.vue`, through `GET /api/plugins/error-forwarding/deliveries`, admins only) shows when an error was last sent, failed and was refused, and the list as a `Timeline`.
 
@@ -88,7 +88,7 @@ message drops the stack's text too, keeping its frames).
 ## Privacy
 
 Nothing is sent without a server and a DSN. The server receives error messages, so it must be the business's own or in the
-EU, and the business must know of it (decision 0018).
+EU, and the business must know of it (decision 0017).
 
 ## Code
 

@@ -281,7 +281,7 @@ describe('forwarding an error', () => {
   })
 })
 
-describe('a send SHADE refused over its limit (decision 0008 point 3)', () => {
+describe('a send SHADE refused over its limit (decision 0011 point 13)', () => {
   it("is recorded and kept in the instance, never retried by core's own port and never an error", async () => {
     const { deps } = setup()
     const recorded: (number | null)[] = []

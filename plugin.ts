@@ -11,7 +11,7 @@ export * from './shared/source-maps.ts'
 
 /**
  * Error forwarding: sends each error SHADE stores to a GlitchTip or Sentry the client picks, by routing rules
- * (decisions 0019 point 8 and 0019 points 11.5 and 11.6). It is a forwarding provider: it answers per error, and SHADE's own
+ * (decisions 0018 point 8 and 0018 points 11.5 and 11.6). It is a forwarding provider: it answers per error, and SHADE's own
  * error reporting (`SHADE_ERROR_REPORTING_DSN`) sends what it declines, or what fails, so an error goes once.
  */
 export default definePlugin({
@@ -19,10 +19,10 @@ export default definePlugin({
   version: '0.1.0',
   shade: '^0.1.0',
   description: 'Sends the errors SHADE stores to a GlitchTip or Sentry you choose, with rules for which go where.',
-  // What it may do (SHADE decision 0008): call the servers whose addresses are in its settings, and take the site
+  // What it may do (SHADE decision 0011): call the servers whose addresses are in its settings, and take the site
   // build's release marker on its token route. Its kv holds the last 20 sends (outcome, destination, the error group's
-  // id and type, never its message) and the count of sends SHADE refused over its limit of calls (decision 0008
-  // point 3); it shows them in a settings section (adminPlaces). Nothing else; the servers are the client's to
+  // id and type, never its message) and the count of sends SHADE refused over its limit of calls (decision 0011
+  // point 13); it shows them in a settings section (adminPlaces). Nothing else; the servers are the client's to
   // choose, so no host is fixed here.
   capabilities: { http: {}, adminPlaces: {}, network: { hosts: [], fromSettings: [...HOST_SETTINGS] }, kv: { data: { purpose: 'The last 20 errors sent on (whether each went, to which server, its error group and type), how many were not sent because SHADE limits its calls to the error server, and when the last one was', personal: 'none' } } },
 
