@@ -5,7 +5,7 @@ import * as z from 'zod'
  * it goes. No rule matches: the default destination. Browser-safe: the settings form's choices and the checks.
  */
 
-/** The `source` a rule matches: `any`, one of the error log's fixed sources, or `plugin` for every `package:<name>`. */
+/** The `source` a rule matches: `any`, one of the error log's fixed sources, or `package` for every `package:<name>`. */
 export const RULE_SOURCES = ['any', 'api', 'hook', 'job', 'sandbox', 'site', 'package'] as const
 
 /** Where a matching error goes: the default destination, the other one, or nowhere (core's own sending decides). */
