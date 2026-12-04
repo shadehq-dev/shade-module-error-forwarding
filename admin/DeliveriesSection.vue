@@ -11,7 +11,7 @@ import type { DeliveriesView, Delivery } from '../shared/deliveries'
 const props: ModuleSettingsProps = defineProps<{ plugin: string }>()
 const { t } = useI18n()
 
-const { data, status, error, refresh } = await useFetch<DeliveriesView>(`/api/plugins/${props.plugin}/deliveries`, {
+const { data, status, error, refresh } = await useFetch<DeliveriesView>(`/api/packages/${props.plugin}/deliveries`, {
   default: () => ({ items: [], throttled: { count: 0, at: null } })
 })
 

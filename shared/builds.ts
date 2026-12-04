@@ -8,7 +8,7 @@ import * as z from 'zod'
 /** A release name as SHADE's error log takes it from a site's report (`SiteErrorInput.release` in core). */
 export const RELEASE = /^[A-Za-z0-9][A-Za-z0-9._@+-]{0,99}$/
 
-/** What the site's build reports (`POST /api/plugins/error-forwarding/builds`): its release and when it ran. */
+/** What the site's build reports (`POST /api/packages/error-forwarding/builds`): its release and when it ran. */
 export const BuildMarkerInput = z.object({
   release: z.string().trim().regex(RELEASE, 'A release is letters, digits and ._@+-, at most 100'),
   startedAt: z.iso.datetime({ offset: true }),

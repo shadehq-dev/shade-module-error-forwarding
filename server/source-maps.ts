@@ -124,7 +124,7 @@ export async function uploadSourceMapWith(input: SourceMapInput, deps: { setting
   return { uploaded: true }
 }
 
-/** `POST /api/plugins/error-forwarding/builds/source-maps`, with the site's build token (`build.report`). */
+/** `POST /api/packages/error-forwarding/builds/source-maps`, with the site's build token (`build.report`). */
 export async function uploadSourceMap(ctx: ServiceContext, input: unknown): Promise<SourceMapAnswer> {
   assertCan(ctx.actor, 'build.report')
   const parsed = parseInput(SourceMapInput, input)

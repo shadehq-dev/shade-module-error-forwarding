@@ -31,7 +31,7 @@ A DSN that is not a Sentry DSN, or not on its server's address, shows as the mod
 
 A site error's report may name the site build it came from (`reportErrors({ release })`, core's `ReportedError.release`):
 the event's release is then that build's, where SHADE's own errors carry `shade@<version>`. When the site's build is
-done it posts its release to `POST /api/plugins/error-forwarding/builds` (`auth: 'token'`, the action `build.report`:
+done it posts its release to `POST /api/packages/error-forwarding/builds` (`auth: 'token'`, the action `build.report`:
 only the site's build token; 30 a minute per token), with the build's start and end. On the server site errors go to (by
 the rules), with the auth token, organisation and project of the **Site builds** settings, the module creates the release
 (`POST /api/0/organizations/<org>/releases/`, 208 when it exists) and a deploy of it (`…/releases/<release>/deploys/`,
@@ -42,7 +42,7 @@ says which (`{ marked: false, skipped }`). A marked build is audited (`error-for
 ## Source maps (plan ER2)
 
 Then the build sends each script with its source map, one pair a request, to `POST
-/api/plugins/error-forwarding/builds/source-maps` (the same token and action; 600 a minute per token): `{ release, path,
+/api/packages/error-forwarding/builds/source-maps` (the same token and action; 600 a minute per token): `{ release, path,
 source, map }`, the path a built script's (`/_astro/index.B1c2.js`), the files gzipped and base64 (450 000 characters
 each, within the API's 1 MB body; 20 MB unpacked). A map that is not version 3 is refused before anything is sent. To
 the same server as the release marker (and nothing while that would send nothing), the pair goes as a release bundle,
@@ -74,7 +74,7 @@ key in it, so the DSN cannot be that setting. Nothing else can be called.
 
 SHADE limits a module's calls to each host (120 a minute unless a module or an admin sets fewer; decision 0011 point 13). A send over the limit is refused at once: the module answers `'kept'` (the error stays in the instance's error log; core's own port does not send it either, or the limit would be bypassed) and records it in its kv (`throttled-sends`: the count in all; `last-throttled-send`: when), which is why the module has a `kv` capability. The Modules page shows the refused calls per host.
 
-The kv also keeps the last 20 sends (`deliveries`, plan ER4): each try's outcome (`sent`, `failed` or `throttled`), destination, the error group's id and the error's type, never its message, with the server's status or the module's own reason. `recordDelivery` adds one with the kv's `ifUnchanged`, so two sends at once don't overwrite each other. The settings section **Sending** (`admin/DeliveriesSection.vue`, through `GET /api/plugins/error-forwarding/deliveries`, admins only) shows when an error was last sent, failed and was refused, and the list as a `Timeline`.
+The kv also keeps the last 20 sends (`deliveries`, plan ER4): each try's outcome (`sent`, `failed` or `throttled`), destination, the error group's id and the error's type, never its message, with the server's status or the module's own reason. `recordDelivery` adds one with the kv's `ifUnchanged`, so two sends at once don't overwrite each other. The settings section **Sending** (`admin/DeliveriesSection.vue`, through `GET /api/packages/error-forwarding/deliveries`, admins only) shows when an error was last sent, failed and was refused, and the list as a `Timeline`.
 
 ## What is sent
 

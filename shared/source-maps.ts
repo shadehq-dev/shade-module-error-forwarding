@@ -14,7 +14,7 @@ export const MAX_ENCODED = 450_000
 
 const Gzipped = z.string().max(MAX_ENCODED).regex(/^[A-Za-z0-9+/]+={0,2}$/, 'Gzipped and base64')
 
-/** `POST /api/plugins/error-forwarding/builds/source-maps`: the build's release, the script's path, it and its map. */
+/** `POST /api/packages/error-forwarding/builds/source-maps`: the build's release, the script's path, it and its map. */
 export const SourceMapInput = z.object({
   release: z.string().trim().regex(RELEASE, 'A release is letters, digits and ._@+-, at most 100'),
   path: z.string().max(300).regex(SCRIPT_PATH, 'A built script\'s path, such as /_astro/index.js'),
