@@ -62,7 +62,7 @@
         "job": "A background job",
         "sandbox": "An untrusted module",
         "site": "The site's browser",
-        "plugin": "A module that did not load"
+        "package": "A module that did not load"
       },
       "targets": {
         "default": "Send to the default server",

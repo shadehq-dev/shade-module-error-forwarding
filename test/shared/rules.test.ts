@@ -3,7 +3,7 @@ import { parseRules, routeOf, Rule, Rules } from '../../shared/rules.ts'
 
 const api = { source: 'api', plugin: null }
 const hook = { source: 'hook', plugin: 'commerce' }
-const broken = { source: 'plugin:website', plugin: 'website' }
+const broken = { source: 'package:website', plugin: 'website' }
 
 describe('routing rules', () => {
   it('sends an error to the default when no rule matches, or there are no rules', () => {
@@ -24,9 +24,9 @@ describe('routing rules', () => {
 
   it('matches on the plugin alone, and a plugin source by the plugin in its name', () => {
     expect(routeOf(parseRules([{ plugin: 'commerce', to: 'none' }]), hook)).toBe('none')
-    expect(routeOf(parseRules([{ source: 'plugin', to: 'other' }]), broken)).toBe('other')
-    expect(routeOf(parseRules([{ source: 'plugin', to: 'other' }]), hook)).toBe('default')
-    expect(routeOf(parseRules([{ plugin: 'website', to: 'none' }]), { source: 'plugin:website', plugin: null })).toBe('none')
+    expect(routeOf(parseRules([{ source: 'package', to: 'other' }]), broken)).toBe('other')
+    expect(routeOf(parseRules([{ source: 'package', to: 'other' }]), hook)).toBe('default')
+    expect(routeOf(parseRules([{ plugin: 'website', to: 'none' }]), { source: 'package:website', plugin: null })).toBe('none')
   })
 
   it('takes an empty plugin text as no plugin, and refuses bad rules', () => {

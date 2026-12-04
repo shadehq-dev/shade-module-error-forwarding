@@ -5,8 +5,8 @@ import * as z from 'zod'
  * it goes. No rule matches: the default destination. Browser-safe: the settings form's choices and the checks.
  */
 
-/** The `source` a rule matches: `any`, one of the error log's fixed sources, or `plugin` for every `plugin:<name>`. */
-export const RULE_SOURCES = ['any', 'api', 'hook', 'job', 'sandbox', 'site', 'plugin'] as const
+/** The `source` a rule matches: `any`, one of the error log's fixed sources, or `package` for every `package:<name>`. */
+export const RULE_SOURCES = ['any', 'api', 'hook', 'job', 'sandbox', 'site', 'package'] as const
 
 /** Where a matching error goes: the default destination, the other one, or nowhere (core's own sending decides). */
 export const RULE_TARGETS = ['default', 'other', 'none'] as const
@@ -52,11 +52,11 @@ export interface Routable {
   plugin: string | null
 }
 
-/** Whether the rule matches the error. A module's name is the error's `plugin`, or the name in its `plugin:<name>` source. */
+/** Whether the rule matches the error. A module's name is the error's `plugin`, or the name in its `package:<name>` source. */
 export function ruleMatches(rule: Rule, error: Routable): boolean {
-  if (rule.source === 'plugin' ? !error.source.startsWith('plugin:') : rule.source !== 'any' && rule.source !== error.source) return false
+  if (rule.source === 'package' ? !error.source.startsWith('package:') : rule.source !== 'any' && rule.source !== error.source) return false
   if (rule.plugin) {
-    const plugin = error.plugin ?? (error.source.startsWith('plugin:') ? error.source.slice('plugin:'.length) : null)
+    const plugin = error.plugin ?? (error.source.startsWith('package:') ? error.source.slice('package:'.length) : null)
     if (plugin !== rule.plugin) return false
   }
   return true
