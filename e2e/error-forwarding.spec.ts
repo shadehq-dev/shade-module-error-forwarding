@@ -13,8 +13,8 @@ const settingsOf = async (request: import('@playwright/test').APIRequestContext)
   ((await (await request.get('/api/packages/catalog')).json()) as CatalogModule[]).find(plugin => plugin.name === 'error-forwarding')!.settings
 
 test('keeps a destination\'s server and DSN, the DSN encrypted and never shown again', async ({ page }) => {
-  await page.goto('/plugin-settings/error-forwarding')
-  const form = page.getByTestId('plugin-settings-form')
+  await page.goto('/module-settings/error-forwarding')
+  const form = page.getByTestId('module-settings-form')
   // The fields under the module's own headings, in its own texts.
   await expect(form.getByRole('heading', { name: 'Default server' })).toBeVisible()
   await expect(form.getByRole('heading', { name: 'Other server' })).toBeVisible()
@@ -47,7 +47,7 @@ test('keeps a destination\'s server and DSN, the DSN encrypted and never shown a
   expect(JSON.stringify(saved)).not.toContain('release-token-e2e')
 
   await page.reload()
-  const reloaded = page.getByTestId('plugin-settings-form')
+  const reloaded = page.getByTestId('module-settings-form')
   await expect(reloaded.getByLabel('Server address').first()).toHaveValue(server)
   await expect(reloaded.getByLabel('DSN').first()).toHaveValue('')
   // The DSN and the release token: each kept, neither shown.
@@ -55,8 +55,8 @@ test('keeps a destination\'s server and DSN, the DSN encrypted and never shown a
 })
 
 test('keeps a rule that leaves an error source to SHADE\'s own reporting', async ({ page }) => {
-  await page.goto('/plugin-settings/error-forwarding')
-  const form = page.getByTestId('plugin-settings-form')
+  await page.goto('/module-settings/error-forwarding')
+  const form = page.getByTestId('module-settings-form')
   await form.getByRole('button', { name: 'Add a rule' }).click()
   await form.getByRole('combobox', { name: 'Where it happened' }).click()
   await page.getByRole('option', { name: 'The site\'s browser' }).click()
