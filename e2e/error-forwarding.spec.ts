@@ -5,12 +5,12 @@ import { expect, test } from '@playwright/test'
  * Run with `pnpm test:e2e` after building SHADE. The module has no screen of its own: its settings are its admin.
  */
 test.beforeEach(async ({ page }) => {
-  expect((await page.request.put('/api/plugins/catalog/error-forwarding/enabled', { data: { enabled: true } })).ok()).toBe(true)
+  expect((await page.request.put('/api/packages/catalog/error-forwarding/enabled', { data: { enabled: true } })).ok()).toBe(true)
 })
 
 interface CatalogModule { name: string, settings: { values: Record<string, unknown>, secrets: Record<string, boolean> } }
 const settingsOf = async (request: import('@playwright/test').APIRequestContext) =>
-  ((await (await request.get('/api/plugins/catalog')).json()) as CatalogModule[]).find(plugin => plugin.name === 'error-forwarding')!.settings
+  ((await (await request.get('/api/packages/catalog')).json()) as CatalogModule[]).find(plugin => plugin.name === 'error-forwarding')!.settings
 
 test('keeps a destination\'s server and DSN, the DSN encrypted and never shown again', async ({ page }) => {
   await page.goto('/plugin-settings/error-forwarding')

@@ -81,7 +81,7 @@ export async function markBuildWith(input: BuildMarkerInput, deps: { settings: B
 }
 
 /**
- * `POST /api/plugins/error-forwarding/builds`, with the site's build token (`build.report`, as the website module's
+ * `POST /api/packages/error-forwarding/builds`, with the site's build token (`build.report`, as the website module's
  * build report). Audited: the release left the instance.
  */
 export async function markBuild(ctx: ServiceContext, input: unknown): Promise<BuildMarkerAnswer> {
