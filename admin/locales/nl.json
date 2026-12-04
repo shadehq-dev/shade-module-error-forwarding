@@ -62,7 +62,7 @@
         "job": "Een achtergrondtaak",
         "sandbox": "Een onbetrouwbare module",
         "site": "De browser van de site",
-        "plugin": "Een module die niet laadde"
+        "package": "Een module die niet laadde"
       },
       "targets": {
         "default": "Naar de standaardserver",

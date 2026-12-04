@@ -310,7 +310,7 @@ export async function recordDelivery(ctx: ServiceContext, delivery: Delivery): P
 
 /** The settings section's view: the last sends, and how many SHADE refused over the limit in all (admins only). */
 export async function listDeliveries(ctx: ServiceContext): Promise<DeliveriesView> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   const kv = moduleKv(ctx)
   const [items, count, last] = await Promise.all([
     kv.get<Delivery[]>(DELIVERIES_KEY),
