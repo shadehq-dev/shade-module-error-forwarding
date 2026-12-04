@@ -17,7 +17,7 @@ export * from './shared/source-maps.ts'
 export default defineModule({
   name: 'error-forwarding',
   version: '0.1.0',
-  shade: '^0.1.0',
+  shade: '^0.1.0-next.0',
   description: 'Sends the errors SHADE stores to a GlitchTip or Sentry you choose, with rules for which go where.',
   // What it may do (SHADE decision 0011): call the servers whose addresses are in its settings, and take the site
   // build's release marker on its token route. Its kv holds the last 20 sends (outcome, destination, the error group's
