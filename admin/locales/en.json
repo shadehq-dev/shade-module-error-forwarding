@@ -47,22 +47,22 @@
       "environment": "Environment name",
       "environmentHelp": "Optional, such as production. Shown with each error.",
       "siteErrors": "Errors that browsers wrote",
-      "siteErrorsHelp": "Errors from the site's visitors and from plugins' admin screens. Kept here: they stay in this instance, and SHADE's own error reporting doesn't send them either. They only reach this plugin when SHADE_ERROR_REPORTING_SITE is true.",
+      "siteErrorsHelp": "Errors from the site's visitors and from modules' admin screens. Kept here: they stay in this instance, and SHADE's own error reporting doesn't send them either. They only reach this module when SHADE_ERROR_REPORTING_SITE is true.",
       "rules": "Rules",
       "rulesHelp": "The first rule that matches decides. An error that matches none goes to the default server. \"Don't forward\" leaves the error to SHADE's own error reporting, which sends it if SHADE_ERROR_REPORTING_DSN is set.",
       "addRule": "Add a rule",
       "ruleSource": "Where it happened",
-      "rulePlugin": "Plugin",
-      "rulePluginHelp": "Optional: the name of a plugin, such as commerce.",
+      "ruleModule": "Module",
+      "ruleModuleHelp": "Optional: the name of a module, such as commerce.",
       "ruleTo": "Then",
       "sources": {
         "any": "Anywhere",
         "api": "The API",
-        "hook": "A plugin's hook",
+        "hook": "A module's hook",
         "job": "A background job",
-        "sandbox": "An untrusted plugin",
+        "sandbox": "An untrusted module",
         "site": "The site's browser",
-        "plugin": "A plugin that did not load"
+        "plugin": "A module that did not load"
       },
       "targets": {
         "default": "Send to the default server",

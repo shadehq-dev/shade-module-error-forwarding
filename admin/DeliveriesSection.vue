@@ -1,21 +1,21 @@
 <script setup lang="ts">
 /**
- * Whether forwarding works (plan ER4), below the plugin's settings: when an error last went, last failed and was last
- * refused over SHADE's limit of calls, then the last 20 sends as a `Timeline`, newest first. Read through the plugin's
+ * Whether forwarding works (plan ER4), below the module's settings: when an error last went, last failed and was last
+ * refused over SHADE's limit of calls, then the last 20 sends as a `Timeline`, newest first. Read through the module's
  * own route (admins only). Built from the admin patterns (decision 0012 point 16): `KeyValue` and `Timeline`.
  */
-import type { PluginSettingsProps } from '@shadestack/plugin-sdk/shared'
+import type { ModuleSettingsProps } from '@shadestack/module-sdk/shared'
 import type { DeliveriesView, Delivery } from '../shared/deliveries'
 
 // Spelled out for the Vue compiler, which cannot follow the SDK's re-export; the annotation keeps it the SDK's shape.
-const props: PluginSettingsProps = defineProps<{ plugin: string }>()
+const props: ModuleSettingsProps = defineProps<{ plugin: string }>()
 const { t } = useI18n()
 
 const { data, status, error, refresh } = await useFetch<DeliveriesView>(`/api/plugins/${props.plugin}/deliveries`, {
   default: () => ({ items: [], throttled: { count: 0, at: null } })
 })
 
-/** The plugin's own reason (`the error server answered 502`) as a sentence. */
+/** The module's own reason (`the error server answered 502`) as a sentence. */
 const sentence = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}.`
 const TONES = { sent: 'success', failed: 'error', throttled: 'warning' } as const
 const lastOf = (outcome: Delivery['outcome']) => data.value.items.find(item => item.outcome === outcome)?.at ?? null

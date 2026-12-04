@@ -1,6 +1,6 @@
-import type { ReportedError } from '@shadestack/plugin-sdk/server'
+import type { ReportedError } from '@shadestack/module-sdk/server'
 import { describe, expect, it } from 'vitest'
-import { OutboundFailure } from '@shadestack/plugin-sdk/server'
+import { OutboundFailure } from '@shadestack/module-sdk/server'
 import type { Delivery } from '../../shared/deliveries.ts'
 import { destinationProblem, forwardWith, healthOf, parseDsn, REPEAT_EVERY_MS, repeatSentLately, sentryEnvelope, sentryEvent, stackFrames, type ForwardDeps } from '../../server/forward.ts'
 
@@ -251,7 +251,7 @@ describe('forwarding an error', () => {
   it('times the request from when core asked, so it never outlives the limit of core and goes twice', async () => {
     const { deps } = setup()
     let signal: AbortSignal | undefined
-    // Core asked 4.4 s ago (a slow settings read): 100 ms are left of the plugin's 4.5 s.
+    // Core asked 4.4 s ago (a slow settings read): 100 ms are left of the module's 4.5 s.
     const deadline = Date.now() + 100
     await forwardWith(error, { ...deps, deadline, fetch: async (_url, init) => {
       signal = init.signal ?? undefined

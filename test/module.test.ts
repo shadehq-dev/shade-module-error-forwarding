@@ -1,11 +1,11 @@
 import { fileURLToPath } from 'node:url'
-import { checkPluginTexts, validatePlugin } from '@shadestack/plugin-sdk/testing'
+import { checkModuleTexts, validateModule } from '@shadestack/module-sdk/testing'
 import { describe, expect, it } from 'vitest'
-import errorForwarding from '../plugin.ts'
+import errorForwarding from '../module.ts'
 
 describe('error forwarding manifest', () => {
   it('passes the loader checks, with the forwarding part and one network capability', () => {
-    expect(() => validatePlugin(errorForwarding)).not.toThrow()
+    expect(() => validateModule(errorForwarding)).not.toThrow()
     expect(typeof errorForwarding.errorForwarding?.forward).toBe('function')
     expect(errorForwarding.capabilities).toMatchObject({ http: {}, network: { hosts: [], fromSettings: ['server', 'otherServer'] }, kv: { data: { personal: 'none' } } })
     expect(errorForwarding.settings?.secrets).toEqual(['dsn', 'otherDsn', 'releaseToken'])
@@ -15,6 +15,6 @@ describe('error forwarding manifest', () => {
   })
 
   it('has its texts in English and Dutch', () => {
-    expect(checkPluginTexts(errorForwarding, fileURLToPath(new URL('..', import.meta.url)))).toEqual([])
+    expect(checkModuleTexts(errorForwarding, fileURLToPath(new URL('..', import.meta.url)))).toEqual([])
   })
 })

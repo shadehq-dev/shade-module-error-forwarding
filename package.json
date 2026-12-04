@@ -1,5 +1,5 @@
 {
-  "name": "shade-plugin-error-forwarding",
+  "name": "@shadestack/module-error-forwarding",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -17,10 +17,10 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "test:e2e": "node node_modules/@shadestack/e2e/run.ts test --config e2e/playwright.config.ts",
-    "package": "shade-plugin build --out dist"
+    "package": "shade-module build --out dist"
   },
   "dependencies": {
-    "@shadestack/plugin-sdk": "workspace:^",
+    "@shadestack/module-sdk": "workspace:^",
     "zod": "^4.6.7"
   },
   "devDependencies": {

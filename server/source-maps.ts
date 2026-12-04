@@ -1,13 +1,13 @@
 import { createHash } from 'node:crypto'
 import { gunzipSync, gzipSync } from 'node:zlib'
-import { assertCan, getPluginSettings, parseInput, pluginFetch, validation, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { assertCan, getModuleSettings, parseInput, moduleFetch, validation, type ServiceContext } from '@shadestack/module-sdk/server'
 import { SourceMapInput, type SourceMapAnswer } from '../shared/source-maps.ts'
 import { releaseServerOf, type BuildMarkerSettings, type ReleaseServer } from './builds.ts'
 import { PLUGIN_NAME, type Fetcher } from './forward.ts'
 import { zipStored } from './zip.ts'
 
 /*
- * Source maps of the site's scripts (plan ER2): the site's build sends each script with its map, and the plugin puts
+ * Source maps of the site's scripts (plan ER2): the site's build sends each script with its map, and the module puts
  * them in a release bundle on the server site errors go to, so a site error's stack reads as the code it was written
  * in. The site serves neither map nor a reference to it (its build makes hidden maps and deletes them).
  *
@@ -128,6 +128,6 @@ export async function uploadSourceMapWith(input: SourceMapInput, deps: { setting
 export async function uploadSourceMap(ctx: ServiceContext, input: unknown): Promise<SourceMapAnswer> {
   assertCan(ctx.actor, 'build.report')
   const parsed = parseInput(SourceMapInput, input)
-  const settings = await getPluginSettings<BuildMarkerSettings>(ctx, PLUGIN_NAME)
-  return uploadSourceMapWith(parsed, { settings, fetch: (url, init) => pluginFetch(ctx, url, init) })
+  const settings = await getModuleSettings<BuildMarkerSettings>(ctx, PLUGIN_NAME)
+  return uploadSourceMapWith(parsed, { settings, fetch: (url, init) => moduleFetch(ctx, url, init) })
 }

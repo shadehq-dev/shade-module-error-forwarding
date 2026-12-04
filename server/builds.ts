@@ -1,11 +1,11 @@
-import { assertCan, getPluginSettings, parseInput, pluginFetch, recordAudit, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { assertCan, getModuleSettings, parseInput, moduleFetch, recordAudit, type ServiceContext } from '@shadestack/module-sdk/server'
 import { BuildMarkerInput, type BuildMarkerAnswer, type BuildMarkerSkip } from '../shared/builds.ts'
 import { parseRules, routeOf } from '../shared/rules.ts'
 import type { ErrorForwardingSettingValues } from '../shared/settings.ts'
 import { parseDsn, PLUGIN_NAME, type Fetcher } from './forward.ts'
 
 /*
- * Release markers (plan ER1): when the site's build is done, it names its release here, and the plugin tells the
+ * Release markers (plan ER1): when the site's build is done, it names its release here, and the module tells the
  * server site errors go to, through the Sentry API both Sentry and GlitchTip offer: the release, then a deploy of it
  * (the server's word; in SHADE a build). Site errors carry the same release (`reportErrors({ release })`), so an error
  * points at the build that caused it. Only the release name and the build's times leave; the auth token stays here.
@@ -39,7 +39,7 @@ export interface ReleaseServer {
 }
 
 /**
- * Where a site build's release and source maps go: the server site errors go to (a site error names no plugin), or
+ * Where a site build's release and source maps go: the server site errors go to (a site error names no module), or
  * why nothing goes: site errors not forwarded (the switch off, or a rule says don't), no DSN where they go, or no
  * token, organisation and project.
  */
@@ -81,14 +81,14 @@ export async function markBuildWith(input: BuildMarkerInput, deps: { settings: B
 }
 
 /**
- * `POST /api/plugins/error-forwarding/builds`, with the site's build token (`build.report`, as the website plugin's
+ * `POST /api/plugins/error-forwarding/builds`, with the site's build token (`build.report`, as the website module's
  * build report). Audited: the release left the instance.
  */
 export async function markBuild(ctx: ServiceContext, input: unknown): Promise<BuildMarkerAnswer> {
   assertCan(ctx.actor, 'build.report')
   const marker = parseInput(BuildMarkerInput, input)
-  const settings = await getPluginSettings<BuildMarkerSettings>(ctx, PLUGIN_NAME)
-  const answer = await markBuildWith(marker, { settings, fetch: (url, init) => pluginFetch(ctx, url, init) })
+  const settings = await getModuleSettings<BuildMarkerSettings>(ctx, PLUGIN_NAME)
+  const answer = await markBuildWith(marker, { settings, fetch: (url, init) => moduleFetch(ctx, url, init) })
   if (answer.marked) {
     await ctx.db.transaction(tx => recordAudit(tx, ctx, {
       action: 'error-forwarding.build.mark',

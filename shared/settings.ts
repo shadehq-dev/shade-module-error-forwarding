@@ -1,8 +1,8 @@
-import type { FieldDescriptor, InferSettings } from '@shadestack/plugin-sdk/shared'
+import type { FieldDescriptor, InferSettings } from '@shadestack/module-sdk/shared'
 import { MAX_RULES, RULE_SOURCES, RULE_TARGETS } from './rules.ts'
 
 /**
- * What becomes of the errors browsers wrote (plan ER3): kept in the instance (the default: neither this plugin nor
+ * What becomes of the errors browsers wrote (plan ER3): kept in the instance (the default: neither this module nor
  * SHADE's own reporting sends them), forwarded by the rules, or left to SHADE's own reporting.
  */
 export const SITE_ERROR_MODES = ['keep', 'forward', 'port'] as const
@@ -11,8 +11,8 @@ export const SITE_ERROR_MODES = ['keep', 'forward', 'port'] as const
 export const MAX_HIDDEN_WORDS = 20
 
 /**
- * The plugin's settings (the Plugins page's form), in one constant: the manifest shows them, and the server reads them
- * typed (`ErrorForwardingSettingValues`) through SHADE's `getPluginSettings`.
+ * The module's settings (the Modules page's form), in one constant: the manifest shows them, and the server reads them
+ * typed (`ErrorForwardingSettingValues`) through SHADE's `getModuleSettings`.
  *
  * A destination is two settings: its DSN (a secret: it holds a key) and its server's address. The address is what the
  * `network` capability allows (`fromSettings`); SHADE refuses an address with a key in it, so the DSN cannot be it.
@@ -38,7 +38,7 @@ export const SETTINGS_FIELDS = [
     addLabel: 'errorForwarding.settings.addRule',
     fields: [
       { kind: 'select', name: 'source', label: 'errorForwarding.settings.ruleSource', required: true, defaultValue: 'any', options: RULE_SOURCES.map(value => ({ label: `errorForwarding.settings.sources.${value}`, value })) },
-      { kind: 'text', name: 'plugin', label: 'errorForwarding.settings.rulePlugin', help: 'errorForwarding.settings.rulePluginHelp', maxLength: 63 },
+      { kind: 'text', name: 'plugin', label: 'errorForwarding.settings.ruleModule', help: 'errorForwarding.settings.ruleModuleHelp', maxLength: 63 },
       { kind: 'select', name: 'to', label: 'errorForwarding.settings.ruleTo', required: true, defaultValue: 'default', options: RULE_TARGETS.map(value => ({ label: `errorForwarding.settings.targets.${value}`, value })) },
       { kind: 'number', name: 'sampleRate', label: 'errorForwarding.settings.sampleRate', help: 'errorForwarding.settings.sampleRateHelp', min: 0, max: 100, step: 1, defaultValue: 100 },
       { kind: 'toggle', name: 'dropMessage', label: 'errorForwarding.settings.dropMessage', help: 'errorForwarding.settings.dropMessageHelp', defaultValue: false },
@@ -68,7 +68,7 @@ export const SETTINGS_FIELDS = [
 /** The two DSNs and the release token hold keys: stored encrypted, never sent back to the browser. */
 export const SECRET_SETTINGS = ['dsn', 'otherDsn', 'releaseToken'] as const
 
-/** The settings whose address the plugin may call, read at every call. */
+/** The settings whose address the module may call, read at every call. */
 export const HOST_SETTINGS = ['server', 'otherServer'] as const
 
 /** The settings' values as SHADE gives them: every field, a stored value that fits or else its default. */

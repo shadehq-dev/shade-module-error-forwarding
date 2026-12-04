@@ -32,7 +32,7 @@ describe('routing rules', () => {
   it('takes an empty plugin text as no plugin, and refuses bad rules', () => {
     expect(Rule.parse({ source: 'any', plugin: '', to: 'none' }).plugin).toBeNull()
     expect(Rule.safeParse({ source: 'nowhere', to: 'none' }).success).toBe(false)
-    expect(Rule.safeParse({ plugin: 'Not A Plugin', to: 'none' }).success).toBe(false)
+    expect(Rule.safeParse({ plugin: 'Not A InstalledModule', to: 'none' }).success).toBe(false)
     expect(Rule.safeParse({ to: 'elsewhere' }).success).toBe(false)
     expect(Rules.safeParse(Array.from({ length: 21 }, () => ({ to: 'none' }))).success).toBe(false)
   })
