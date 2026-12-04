@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { RELEASE, type BuildMarkerSkip } from './builds.ts'
 
 /*
- * One script of a site build with its source map (plan ER2): sent by the site's build to the plugin, which passes it
+ * One script of a site build with its source map (plan ER2): sent by the site's build to the module, which passes it
  * on to the error server site errors go to. The site never serves the map. Browser-safe: the route's input.
  */
 

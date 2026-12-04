@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { assertCan, getPluginSettings, OutboundFailure, pluginFetch, pluginKv, type ErrorForwardAnswer, type ReportedError } from '@shadestack/plugin-sdk/server'
-import type { PluginHealthCheck, ServiceContext } from '@shadestack/plugin-sdk/server'
+import { assertCan, getModuleSettings, OutboundFailure, moduleFetch, moduleKv, type ErrorForwardAnswer, type ReportedError } from '@shadestack/module-sdk/server'
+import type { ModuleHealthCheck, ServiceContext } from '@shadestack/module-sdk/server'
 import { withDelivery, type Delivery, type DeliveriesView } from '../shared/deliveries.ts'
 import { parseRules, ruleFor } from '../shared/rules.ts'
 import type { ErrorForwardingSettingValues } from '../shared/settings.ts'
@@ -9,13 +9,13 @@ import { outgoingError, type ExtraScrub } from './scrub.ts'
 /*
  * Sends one stored error to a Sentry-compatible server (decision 0018 point 11.5): one envelope with one `event` item,
  * in the format of core's own sender (`apps/api/src/error-reporting/sentry.ts`), built here without a Sentry package.
- * Only the fields of the `ReportedError` go. The call is `pluginFetch`, so the `network` capability holds: https
+ * Only the fields of the `ReportedError` go. The call is `moduleFetch`, so the `network` capability holds: https
  * only, public addresses, and only the address of the `server` or `otherServer` setting.
  */
 
 export const PLUGIN_NAME = 'error-forwarding'
 const CLIENT = 'shade-plugin-error-forwarding/0.1.0'
-/** Core gives a forwarding plugin 5 seconds from when it asks; stop the request a little sooner. */
+/** Core gives a forwarding module 5 seconds from when it asks; stop the request a little sooner. */
 const REQUEST_TIMEOUT_MS = 4500
 /** A repeat of one error group goes at most this often (decision 0018 point 11.5): a loop failing fast sends one a minute. */
 export const REPEAT_EVERY_MS = 60_000
@@ -97,7 +97,7 @@ export function stackFrames(stack: string, browser = false): StackFrame[] | null
 }
 
 /**
- * The event of one error. Tags like core's: source, plugin, role and request id; nothing else about the error leaves.
+ * The event of one error. Tags like core's: source, module, role and request id; nothing else about the error leaves.
  * The release is the site build's for a site error that named one (plan ER1), else SHADE's version.
  */
 export function sentryEvent(error: ReportedError, options: { eventId: string, environment: string | null, now: Date }): Record<string, unknown> {
@@ -116,7 +116,7 @@ export function sentryEvent(error: ReportedError, options: { eventId: string, en
     tags: {
       source: error.source,
       ...(error.plugin ? { plugin: error.plugin } : {}),
-      // The container role is core's to know; a plugin context does not carry it.
+      // The container role is core's to know; a module context does not carry it.
       ...(error.requestId ? { request_id: error.requestId } : {})
     },
     ...(error.stack && !frames ? { extra: { stack: error.stack } } : {})
@@ -132,17 +132,17 @@ export function sentryEnvelope(event: Record<string, unknown>, sentAt: Date): st
   ].join('\n') + '\n'
 }
 
-/** The plugin's kv keys for sends refused over the limit: the count in all, and when the last one was. */
+/** The module's kv keys for sends refused over the limit: the count in all, and when the last one was. */
 export const THROTTLED_COUNT_KEY = 'throttled-sends'
 export const THROTTLED_LAST_KEY = 'last-throttled-send'
 
-/** The outgoing call: `pluginFetch` in the plugin, a fake in tests. */
+/** The outgoing call: `moduleFetch` in the module, a fake in tests. */
 export type Fetcher = (url: string, init: RequestInit) => Promise<Response>
 
 export interface ForwardDeps {
   settings: Pick<ErrorForwardingSettingValues, 'server' | 'dsn' | 'environment' | 'siteErrors' | 'otherServer' | 'otherDsn' | 'rules' | 'hideNumbers' | 'hiddenWords'>
   fetch: Fetcher
-  /** Called when SHADE refused the send because the plugin is over its limit of calls to the error server (decision 0011 point 13); `retryAt` is when the minute ends. */
+  /** Called when SHADE refused the send because the module is over its limit of calls to the error server (decision 0011 point 13); `retryAt` is when the minute ends. */
   onThrottled?: (retryAt: number | null) => Promise<void> | void
   /** Called with each try to send (sent, failed or throttled), for the settings' list of the last sends (plan ER4). */
   onDelivery?: (delivery: Delivery) => Promise<void> | void
@@ -197,7 +197,7 @@ function destinationTrouble(target: 'default' | 'other', server: string | null |
 }
 
 /**
- * The plugin's health (decision 0013 point 19): a DSN that is not one, or not on its server, shows on the Plugins page,
+ * The module's health (decision 0013 point 19): a DSN that is not one, or not on its server, shows on the Modules page,
  * since the settings form cannot check it on save and each send would otherwise only log a warning.
  */
 export function healthOf(settings: ForwardDeps['settings']): { ok: boolean, note?: string } {
@@ -206,7 +206,7 @@ export function healthOf(settings: ForwardDeps['settings']): { ok: boolean, note
 }
 
 /**
- * The plugin's decision and send. `'kept'`: a browser's error the admin keeps in the instance (the default), or one
+ * The module's decision and send. `'kept'`: a browser's error the admin keeps in the instance (the default), or one
  * the rule's sample rate leaves out; core's port sends nothing either. `'declined'`: the rules say not to forward, a
  * browser's error left to core, or no DSN for where the rules send it; core's own port then sends it if it has a DSN.
  * `'sent'`: the server took it (2xx), or is overloaded (429: not sent again), with the extra patterns hidden and what
@@ -273,12 +273,12 @@ export async function forwardWith(error: ReportedError, deps: ForwardDeps): Prom
 }
 
 /**
- * A send SHADE refused over the plugin's limit (decision 0011 point 13), recorded in the plugin's kv: how many in all and
+ * A send SHADE refused over the module's limit (decision 0011 point 13), recorded in the module's kv: how many in all and
  * the last one's time, and in the log. Never throws: recording must not turn a kept error into a failed one.
  */
 export async function recordThrottled(ctx: ServiceContext, retryAt: number | null): Promise<void> {
   try {
-    const kv = pluginKv(ctx)
+    const kv = moduleKv(ctx)
     await kv.increment(THROTTLED_COUNT_KEY)
     await kv.set(THROTTLED_LAST_KEY, { at: new Date().toISOString(), retryAt: retryAt === null ? null : new Date(retryAt).toISOString() })
     ctx.log.warn('an error was not forwarded: the plugin is over its limit of calls to the error server', { retryAt })
@@ -287,7 +287,7 @@ export async function recordThrottled(ctx: ServiceContext, retryAt: number | nul
   }
 }
 
-/** The plugin's kv key for its last sends (plan ER4). */
+/** The module's kv key for its last sends (plan ER4). */
 export const DELIVERIES_KEY = 'deliveries'
 
 /**
@@ -296,7 +296,7 @@ export const DELIVERIES_KEY = 'deliveries'
  * turn a sent error into a failed one.
  */
 export async function recordDelivery(ctx: ServiceContext, delivery: Delivery): Promise<void> {
-  const kv = pluginKv(ctx)
+  const kv = moduleKv(ctx)
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const log = await kv.get<Delivery[]>(DELIVERIES_KEY)
@@ -311,7 +311,7 @@ export async function recordDelivery(ctx: ServiceContext, delivery: Delivery): P
 /** The settings section's view: the last sends, and how many SHADE refused over the limit in all (admins only). */
 export async function listDeliveries(ctx: ServiceContext): Promise<DeliveriesView> {
   assertCan(ctx.actor, 'plugins.manage')
-  const kv = pluginKv(ctx)
+  const kv = moduleKv(ctx)
   const [items, count, last] = await Promise.all([
     kv.get<Delivery[]>(DELIVERIES_KEY),
     kv.get<number>(THROTTLED_COUNT_KEY),
@@ -320,16 +320,16 @@ export async function listDeliveries(ctx: ServiceContext): Promise<DeliveriesVie
   return { items: items ?? [], throttled: { count: count ?? 0, at: last?.at ?? null } }
 }
 
-/** `errorForwarding.forward`: the settings as the admin set them, and `pluginFetch` under the `network` capability. */
+/** `errorForwarding.forward`: the settings as the admin set them, and `moduleFetch` under the `network` capability. */
 export async function forward(ctx: ServiceContext, error: ReportedError): Promise<ErrorForwardAnswer> {
   // Core's 5 seconds started when it asked, before the settings are read.
   const deadline = Date.now() + REQUEST_TIMEOUT_MS
   // A repeat sent within the minute: answered as sent before anything is read, so a flood costs nothing (and core's
   // port does not send it either).
   if (repeatSentLately(error, sentLog, Date.now())) return 'sent'
-  const settings = await getPluginSettings<ErrorForwardingSettingValues>(ctx, PLUGIN_NAME)
-  return forwardWith(error, { settings, fetch: (url, init) => pluginFetch(ctx, url, init), deadline, onThrottled: retryAt => recordThrottled(ctx, retryAt), onDelivery: delivery => recordDelivery(ctx, delivery) })
+  const settings = await getModuleSettings<ErrorForwardingSettingValues>(ctx, PLUGIN_NAME)
+  return forwardWith(error, { settings, fetch: (url, init) => moduleFetch(ctx, url, init), deadline, onThrottled: retryAt => recordThrottled(ctx, retryAt), onDelivery: delivery => recordDelivery(ctx, delivery) })
 }
 
 /** The manifest's `health`: the settings checked as `healthOf` does. */
-export const health: PluginHealthCheck = async ctx => healthOf(await getPluginSettings<ErrorForwardingSettingValues>(ctx, PLUGIN_NAME))
+export const health: ModuleHealthCheck = async ctx => healthOf(await getModuleSettings<ErrorForwardingSettingValues>(ctx, PLUGIN_NAME))

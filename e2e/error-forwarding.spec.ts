@@ -1,21 +1,21 @@
 import { expect, test } from '@playwright/test'
 
 /*
- * The admin, against SHADE's test instance with this plugin installed as a package (SHADE's e2e/plugin-config.ts).
- * Run with `pnpm test:e2e` after building SHADE. The plugin has no screen of its own: its settings are its admin.
+ * The admin, against SHADE's test instance with this module installed as a package (SHADE's e2e/module-config.ts).
+ * Run with `pnpm test:e2e` after building SHADE. The module has no screen of its own: its settings are its admin.
  */
 test.beforeEach(async ({ page }) => {
   expect((await page.request.put('/api/plugins/catalog/error-forwarding/enabled', { data: { enabled: true } })).ok()).toBe(true)
 })
 
-interface CatalogPlugin { name: string, settings: { values: Record<string, unknown>, secrets: Record<string, boolean> } }
+interface CatalogModule { name: string, settings: { values: Record<string, unknown>, secrets: Record<string, boolean> } }
 const settingsOf = async (request: import('@playwright/test').APIRequestContext) =>
-  ((await (await request.get('/api/plugins/catalog')).json()) as CatalogPlugin[]).find(plugin => plugin.name === 'error-forwarding')!.settings
+  ((await (await request.get('/api/plugins/catalog')).json()) as CatalogModule[]).find(plugin => plugin.name === 'error-forwarding')!.settings
 
 test('keeps a destination\'s server and DSN, the DSN encrypted and never shown again', async ({ page }) => {
   await page.goto('/plugin-settings/error-forwarding')
   const form = page.getByTestId('plugin-settings-form')
-  // The fields under the plugin's own headings, in its own texts.
+  // The fields under the module's own headings, in its own texts.
   await expect(form.getByRole('heading', { name: 'Default server' })).toBeVisible()
   await expect(form.getByRole('heading', { name: 'Other server' })).toBeVisible()
   await expect(form.getByRole('heading', { name: 'Rules' })).toBeVisible()

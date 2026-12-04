@@ -1,4 +1,4 @@
-import type { ReportedError } from '@shadestack/plugin-sdk/server'
+import type { ReportedError } from '@shadestack/module-sdk/server'
 import { describe, expect, it } from 'vitest'
 import { outgoingError, scrubText } from '../../server/scrub.ts'
 import type { Rule } from '../../shared/rules.ts'

@@ -12,7 +12,7 @@ export const RULE_SOURCES = ['any', 'api', 'hook', 'job', 'sandbox', 'site', 'pl
 export const RULE_TARGETS = ['default', 'other', 'none'] as const
 export type RuleTarget = (typeof RULE_TARGETS)[number]
 
-/** A plugin's name as SHADE writes it. */
+/** A module's name as SHADE writes it. */
 export const PLUGIN_NAME = /^[a-z][a-z0-9-]{0,62}$/
 
 /** A form's empty value (null) as left out, so the default holds. */
@@ -25,7 +25,7 @@ const orDefault = <T extends z.ZodType>(schema: T) => z.preprocess(value => valu
  */
 export const Rule = z.object({
   source: z.enum(RULE_SOURCES).default('any'),
-  // The form sends an empty text for "no plugin".
+  // The form sends an empty text for "no module".
   plugin: z.preprocess(value => (typeof value === 'string' && !value.trim() ? null : value), z.string().trim().regex(PLUGIN_NAME, 'A plugin name is lowercase letters, digits and hyphens').nullish().transform(value => value ?? null)),
   to: z.enum(RULE_TARGETS),
   sampleRate: orDefault(z.number().int().min(0).max(100).default(100)),
@@ -52,7 +52,7 @@ export interface Routable {
   plugin: string | null
 }
 
-/** Whether the rule matches the error. A plugin's name is the error's `plugin`, or the name in its `plugin:<name>` source. */
+/** Whether the rule matches the error. A module's name is the error's `plugin`, or the name in its `plugin:<name>` source. */
 export function ruleMatches(rule: Rule, error: Routable): boolean {
   if (rule.source === 'plugin' ? !error.source.startsWith('plugin:') : rule.source !== 'any' && rule.source !== error.source) return false
   if (rule.plugin) {

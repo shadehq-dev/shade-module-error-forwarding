@@ -1,4 +1,4 @@
-import { definePlugin } from '@shadestack/plugin-sdk/server'
+import { defineModule } from '@shadestack/module-sdk/server'
 import { markBuild } from './server/builds.ts'
 import { forward, health, listDeliveries } from './server/forward.ts'
 import { uploadSourceMap } from './server/source-maps.ts'
@@ -14,7 +14,7 @@ export * from './shared/source-maps.ts'
  * (decisions 0018 point 8 and 0018 points 11.5 and 11.6). It is a forwarding provider: it answers per error, and SHADE's own
  * error reporting (`SHADE_ERROR_REPORTING_DSN`) sends what it declines, or what fails, so an error goes once.
  */
-export default definePlugin({
+export default defineModule({
   name: 'error-forwarding',
   version: '0.1.0',
   shade: '^0.1.0',
@@ -57,7 +57,7 @@ export default definePlugin({
     ]
   },
 
-  // A DSN that is not one, or not on its server, shows on the Plugins page (the form cannot check it on save).
+  // A DSN that is not one, or not on its server, shows on the Modules page (the form cannot check it on save).
   health,
 
   admin: {

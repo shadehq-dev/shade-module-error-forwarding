@@ -1,20 +1,20 @@
 import { fileURLToPath } from 'node:url'
-import { testInstance, type TestInstance } from '@shadestack/plugin-sdk/testing'
-import { SYSTEM_ACTOR_ID, type ReportedError } from '@shadestack/plugin-sdk/server'
+import { testInstance, type TestInstance } from '@shadestack/module-sdk/testing'
+import { SYSTEM_ACTOR_ID, type ReportedError } from '@shadestack/module-sdk/server'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import errorForwarding from '../../plugin.ts'
+import errorForwarding from '../../module.ts'
 import { markBuild } from '../../server/builds.ts'
 import { forward, health, listDeliveries, recordDelivery } from '../../server/forward.ts'
 
 const error: ReportedError = { groupId: 'g', source: 'api', level: 'error', plugin: null, name: 'Error', message: 'boom', stack: null, requestId: null, version: '0.1.0', release: null, reported: 'server', occurrence: 'new' }
-const pluginsDir = fileURLToPath(new URL('../../..', import.meta.url))
+const modulesDir = fileURLToPath(new URL('../../..', import.meta.url))
 
-// The manifest part loads in SHADE's plugin loader, and `forward` reads its settings through the instance. The send
-// itself is covered with a fake fetch (forward.test.ts) and core's `pluginFetch` rules by core's network tests.
+// The manifest part loads in SHADE's module loader, and `forward` reads its settings through the instance. The send
+// itself is covered with a fake fetch (forward.test.ts) and core's `moduleFetch` rules by core's network tests.
 describe('error forwarding in an instance', () => {
   let test: TestInstance
   beforeAll(async () => {
-    test = await testInstance([errorForwarding], { pluginsDir, settings: { 'error-forwarding': { server: 'https://errors.example.test', siteErrors: 'keep' } } })
+    test = await testInstance([errorForwarding], { modulesDir, settings: { 'error-forwarding': { server: 'https://errors.example.test', siteErrors: 'keep' } } })
   })
   afterAll(async () => {
     await test.close()
