@@ -11,7 +11,7 @@ describe('error forwarding manifest', () => {
     expect(errorForwarding.settings?.secrets).toEqual(['dsn', 'otherDsn', 'releaseToken'])
     // The settings' last sends, in the admin's session; then two with the build token: the site build's release marker and its source maps.
     expect(errorForwarding.server?.routes?.map(route => [route.method, route.path, route.auth])).toEqual([['GET', '/deliveries', undefined], ['POST', '/builds', 'token'], ['POST', '/builds/source-maps', 'token']])
-    expect(errorForwarding.admin?.settings?.map(section => section.file)).toEqual(['admin/DeliveriesSection.vue'])
+    expect(errorForwarding.dash?.settings?.map(section => section.file)).toEqual(['dash/DeliveriesSection.vue'])
   })
 
   it('has its texts in English and Dutch', () => {

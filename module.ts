@@ -60,9 +60,9 @@ export default defineModule({
   // A DSN that is not one, or not on its server, shows on the Modules page (the form cannot check it on save).
   health,
 
-  admin: {
-    locales: 'admin/locales',
+  dash: {
+    locales: 'dash/locales',
     // Below the settings form: whether forwarding works, from its last sends (plan ER4).
-    settings: [{ id: 'deliveries', label: 'errorForwarding.deliveries.title', file: 'admin/DeliveriesSection.vue' }]
+    settings: [{ id: 'deliveries', label: 'errorForwarding.deliveries.title', file: 'dash/DeliveriesSection.vue' }]
   }
 })
