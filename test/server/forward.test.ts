@@ -316,7 +316,12 @@ describe('the last sends, for the settings (plan ER4)', () => {
   async function delivered(overrides: Partial<ForwardDeps>, status = 200, settings: Partial<ForwardDeps['settings']> = {}) {
     const { deps } = setup(settings, status)
     const seen: Delivery[] = []
-    await forwardWith({ ...error, groupId: `g-${Math.random()}` }, { ...deps, ...overrides, onDelivery: delivery => void seen.push(delivery) }).catch(() => undefined)
+    try {
+      await forwardWith({ ...error, groupId: `g-${Math.random()}` }, { ...deps, ...overrides, onDelivery: delivery => void seen.push(delivery) })
+    } catch (error) {
+      // `forwardWith` throws after recording a failed delivery; an error before any delivery is recorded is a bug.
+      if (seen.length === 0) throw error
+    }
     return seen
   }
 
