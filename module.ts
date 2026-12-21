@@ -22,9 +22,9 @@ export default defineModule({
   // What it may do (SHADE decision 0011): call the servers whose addresses are in its settings, and take the site
   // build's release marker on its token route. Its kv holds the last 20 sends (outcome, destination, the error group's
   // id and type, never its message) and the count of sends SHADE refused over its limit of calls (decision 0011
-  // point 13); it shows them in a settings section (adminPlaces). Nothing else; the servers are the client's to
+  // point 13); it shows them in a settings section (dashPlaces). Nothing else; the servers are the client's to
   // choose, so no host is fixed here.
-  capabilities: { http: {}, adminPlaces: {}, network: { hosts: [], fromSettings: [...HOST_SETTINGS] }, kv: { data: { purpose: 'The last 20 errors sent on (whether each went, to which server, its error group and type), how many were not sent because SHADE limits its calls to the error server, and when the last one was', personal: 'none' } } },
+  capabilities: { http: {}, dashPlaces: {}, network: { hosts: [], fromSettings: [...HOST_SETTINGS] }, kv: { data: { purpose: 'The last 20 errors sent on (whether each went, to which server, its error group and type), how many were not sent because SHADE limits its calls to the error server, and when the last one was', personal: 'none' } } },
 
   settings: { fields: SETTINGS_FIELDS, secrets: [...SECRET_SETTINGS] },
 
