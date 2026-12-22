@@ -47,7 +47,7 @@
       "environment": "Omgevingsnaam",
       "environmentHelp": "Optioneel, zoals production. Wordt bij elke fout getoond.",
       "siteErrors": "Fouten die browsers schreven",
-      "siteErrorsHelp": "Fouten van bezoekers van de site en van beheerschermen van modules. Hier houden: ze blijven in deze omgeving, en ook SHADE's eigen foutmelding stuurt ze niet. Ze komen alleen bij deze module als SHADE_ERROR_REPORTING_SITE true is.",
+      "siteErrorsHelp": "Fouten van bezoekers van de site en van dash-schermen van modules. Hier houden: ze blijven in deze omgeving, en ook SHADE's eigen foutmelding stuurt ze niet. Ze komen alleen bij deze module als SHADE_ERROR_REPORTING_SITE true is.",
       "rules": "Regels",
       "rulesHelp": "De eerste regel die past, beslist. Een fout waar geen regel bij past, gaat naar de standaardserver. \"Niet doorsturen\" laat de fout aan SHADE's eigen foutrapportage, die hem verstuurt als SHADE_ERROR_REPORTING_DSN is ingesteld.",
       "addRule": "Regel toevoegen",

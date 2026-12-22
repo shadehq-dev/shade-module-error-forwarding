@@ -74,7 +74,7 @@ key in it, so the DSN cannot be that setting. Nothing else can be called.
 
 SHADE limits a module's calls to each host (120 a minute unless a module or an admin sets fewer; decision 0011 point 13). A send over the limit is refused at once: the module answers `'kept'` (the error stays in the instance's error log; core's own port does not send it either, or the limit would be bypassed) and records it in its kv (`throttled-sends`: the count in all; `last-throttled-send`: when), which is why the module has a `kv` capability. The Modules page shows the refused calls per host.
 
-The kv also keeps the last 20 sends (`deliveries`, plan ER4): each try's outcome (`sent`, `failed` or `throttled`), destination, the error group's id and the error's type, never its message, with the server's status or the module's own reason. `recordDelivery` adds one with the kv's `ifUnchanged`, so two sends at once don't overwrite each other. The settings section **Sending** (`admin/DeliveriesSection.vue`, through `GET /api/packages/error-forwarding/deliveries`, admins only) shows when an error was last sent, failed and was refused, and the list as a `Timeline`.
+The kv also keeps the last 20 sends (`deliveries`, plan ER4): each try's outcome (`sent`, `failed` or `throttled`), destination, the error group's id and the error's type, never its message, with the server's status or the module's own reason. `recordDelivery` adds one with the kv's `ifUnchanged`, so two sends at once don't overwrite each other. The settings section **Sending** (`dash/DeliveriesSection.vue`, through `GET /api/packages/error-forwarding/deliveries`, admins only) shows when an error was last sent, failed and was refused, and the list as a `Timeline`.
 
 ## What is sent
 
