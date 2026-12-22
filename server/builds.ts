@@ -19,8 +19,8 @@ export type BuildMarkerSettings = Pick<ErrorForwardingSettingValues, 'server' | 
 
 const REQUEST_TIMEOUT_MS = 10_000
 
-async function post(fetch: Fetcher, url: string, token: string, body: unknown): Promise<Response> {
-  return fetch(url, {
+async function post(outbound: Fetcher, url: string, token: string, body: unknown): Promise<Response> {
+  return outbound(url, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
     body: JSON.stringify(body),

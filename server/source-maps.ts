@@ -67,8 +67,8 @@ interface ChunkOptions {
   accept?: unknown
 }
 
-async function call(fetch: Fetcher, url: string, server: ReleaseServer, init: RequestInit): Promise<Response> {
-  return fetch(url, {
+async function call(outbound: Fetcher, url: string, server: ReleaseServer, init: RequestInit): Promise<Response> {
+  return outbound(url, {
     ...init,
     headers: { ...init.headers as Record<string, string>, authorization: `Bearer ${server.token}` },
     // Never follow a redirect to somewhere the client did not name.
@@ -78,9 +78,9 @@ async function call(fetch: Fetcher, url: string, server: ReleaseServer, init: Re
 }
 
 /** Sends one bundle to `server` for `release`. Throws on any refusal, without repeating the token. */
-export async function uploadBundle(fetch: Fetcher, server: ReleaseServer, release: string, bundle: Buffer): Promise<void> {
+export async function uploadBundle(outbound: Fetcher, server: ReleaseServer, release: string, bundle: Buffer): Promise<void> {
   const chunkUpload = `${server.origin}/api/0/organizations/${server.organisation}/chunk-upload/`
-  const info = await call(fetch, chunkUpload, server, { method: 'GET' })
+  const info = await call(outbound, chunkUpload, server, { method: 'GET' })
   if (!info.ok) throw new Error(`the error server answered ${info.status} to the chunk upload's options`)
   const options = await info.json() as ChunkOptions
   if (options.hashAlgorithm !== 'sha1' || !Array.isArray(options.accept) || !options.accept.includes('release_files')) {
@@ -97,10 +97,10 @@ export async function uploadBundle(fetch: Fetcher, server: ReleaseServer, releas
     chunks.push(checksum)
     const form = new FormData()
     form.append('file_gzip', new Blob([gzipSync(chunk)]), checksum)
-    const sent = await call(fetch, target.href, server, { method: 'POST', body: form })
+    const sent = await call(outbound, target.href, server, { method: 'POST', body: form })
     if (!sent.ok) throw new Error(`the error server answered ${sent.status} to a chunk`)
   }
-  const assemble = await call(fetch, `${server.origin}/api/0/organizations/${server.organisation}/releases/${encodeURIComponent(release)}/assemble/`, server, {
+  const assemble = await call(outbound, `${server.origin}/api/0/organizations/${server.organisation}/releases/${encodeURIComponent(release)}/assemble/`, server, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ checksum: sha1(bundle), chunks })
